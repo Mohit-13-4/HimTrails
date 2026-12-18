@@ -1,7 +1,8 @@
-"""Download OpenStreetMap data from the Overpass API and parse it."""
+"""What we take from OpenStreetMap, and how to get small areas from the Overpass API."""
 
 import json
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,7 +121,12 @@ def download(area: str, path: Path, refresh: bool = False) -> dict:
     return raw
 
 
-def poi_kind(tags: dict[str, str]) -> str | None:
+def is_trail(tags: Mapping[str, str]) -> bool:
+    # area=yes marks a surface such as a plaza, whose outline is not a walkable line.
+    return tags.get("highway") in TRAIL_HIGHWAYS and tags.get("area") != "yes"
+
+
+def poi_kind(tags: Mapping[str, str]) -> str | None:
     for (key, value), kind in POI_KINDS.items():
         if tags.get(key) == value:
             return kind
@@ -145,13 +151,7 @@ def parse(raw: dict) -> OsmData:
         else:
             coordinate = None
 
-        # area=yes marks a surface such as a plaza, whose outline is not a walkable line.
-        if (
-            osm_type == "way"
-            and tags.get("highway") in TRAIL_HIGHWAYS
-            and tags.get("area") != "yes"
-            and "nodes" in element
-        ):
+        if osm_type == "way" and is_trail(tags) and "nodes" in element:
             ways[osm_id] = Way(osm_id, tuple(element["nodes"]), tags)
 
         kind = poi_kind(tags)

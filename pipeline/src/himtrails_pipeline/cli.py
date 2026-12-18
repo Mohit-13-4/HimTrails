@@ -8,8 +8,19 @@ from pathlib import Path
 import psycopg
 import requests
 
-from himtrails_pipeline import db, osm
+from himtrails_pipeline import db, geofabrik, osm
 from himtrails_pipeline.graph import Segment, count_components, node_degrees, split_ways
+
+STATE = "himachal"
+
+
+def get_data(area: str, raw_dir: Path, refresh: bool) -> osm.OsmData:
+    """The whole state comes from a Geofabrik file, small test areas from the Overpass API."""
+    if area == STATE:
+        path = raw_dir / "northern-zone.osm.pbf"
+        geofabrik.download(path, refresh)
+        return geofabrik.read(path)
+    return osm.parse(osm.download(area, raw_dir / f"{area}.json", refresh))
 
 
 def summarise(data: osm.OsmData, segments: list[Segment]) -> str:
@@ -38,7 +49,7 @@ def summarise(data: osm.OsmData, segments: list[Segment]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="himtrails-pipeline", description=__doc__)
-    parser.add_argument("area", choices=sorted(osm.AREAS))
+    parser.add_argument("area", choices=[STATE, *osm.AREAS])
     parser.add_argument("--refresh", action="store_true", help="download again, ignoring the cache")
     parser.add_argument("--dry-run", action="store_true", help="don't write to the database")
     parser.add_argument(
@@ -47,8 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        path = args.raw_dir / f"{args.area}.json"
-        data = osm.parse(osm.download(args.area, path, args.refresh))
+        data = get_data(args.area, args.raw_dir, args.refresh)
         segments = split_ways(data.ways, data.nodes)
         print(summarise(data, segments))
         if args.dry_run:
@@ -57,7 +67,13 @@ def main(argv: list[str] | None = None) -> int:
         with db.connect() as conn:
             db.load(conn, args.area, data, segments)
         print("Loaded into PostGIS")
-    except (osm.OverpassError, requests.RequestException, psycopg.Error, ValueError) as error:
+    except (
+        osm.OverpassError,
+        requests.RequestException,
+        psycopg.Error,
+        OSError,
+        ValueError,
+    ) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     return 0
