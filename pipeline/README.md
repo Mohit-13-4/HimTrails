@@ -1,7 +1,7 @@
 # Pipeline
 
 Downloads trails from OpenStreetMap, splits them into a graph of segments and loads them into PostGIS.
-It covers the Shimla test area so far; all of Himachal Pradesh is next.
+It covers all of Himachal Pradesh.
 
 ## Run it
 
@@ -14,10 +14,17 @@ PowerShell:
 python -m venv pipeline/.venv
 pipeline/.venv/Scripts/Activate.ps1
 pip install -e "pipeline[dev]"
-himtrails-pipeline shimla
+himtrails-pipeline himachal
 ```
 
 On Linux or macOS, activate with `source pipeline/.venv/bin/activate` instead.
+
+The first run downloads a 226 MB file to `data/raw/`; after that, a load takes about a minute.
+
+| Area | Source |
+| --- | --- |
+| `himachal` | Geofabrik's Northern Zone file, clipped to the state boundary |
+| `shimla`, `jakhu` | Overpass API; small areas for quick experiments |
 
 | Option | Effect |
 | --- | --- |
@@ -32,8 +39,9 @@ The connection uses the same `POSTGRES_*` variables and defaults as `docker-comp
 
 ## How it works
 
-1. **Download** (`osm.py`): asks the Overpass API for `highway` = `path`, `track`, `footway`, `steps`
-   or `bridleway`, plus peaks, water sources, campsites and viewpoints. Retries if the server is busy.
+1. **Download** (`geofabrik.py`, or `osm.py` for small areas): gets `highway` = `path`, `track`, `footway`,
+   `steps` or `bridleway`, plus peaks, water sources, campsites and viewpoints. Trails that cross the
+   area's edge are kept whole.
 2. **Split** (`graph.py`): cuts each way at every node shared with another trail, or where it meets
    itself. Computes length in metres (horizontal distance) and a bounding box per segment.
 3. **Load** (`db.py`, `schema.sql`): writes the tables below.
@@ -46,23 +54,9 @@ The connection uses the same `POSTGRES_*` variables and defaults as `docker-comp
 | `pois` | Peaks, water sources, campsites and viewpoints |
 | `imports` | History of loads: area, OSM data time, segment count |
 
-## Shimla results
+## Results
 
-From OpenStreetMap data of 18 December 2026:
-
-| Measure | Value |
-| --- | --- |
-| Ways | 188 (113 tracks, 37 footways, 28 steps, 9 paths, 1 bridleway) |
-| Segments | 225 |
-| Total length | 69.7 km |
-| Points of interest | 8 peaks, 6 viewpoints, 5 water sources, no campsites |
-
-Known gaps:
-
-- **Trails are poorly connected:** they form 133 separate networks, because most join up by road and
-  roads are not imported. Including roads would leave 10. Routing will need them.
-- **Few names:** only 5 ways have one, and those are mostly town footways rather than hikes.
-- **No difficulty ratings:** no way has `sac_scale`; 114 of 188 have `surface`.
+See [docs/DATA_REPORT.md](../docs/DATA_REPORT.md) for what we got for Himachal Pradesh and what is missing.
 
 ## Tests
 

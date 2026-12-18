@@ -14,8 +14,8 @@ PostgreSQL major upgrade can't read an existing data volume. The port is only pu
 
 ## 3. Overpass API for the test area
 
-Overpass returns just the Shimla data in one request, with no large file to clip. For the whole state
-we'll compare it with a Geofabrik extract, since the public Overpass server is shared and often busy.
+Overpass returns just the Shimla data in one request, with no large file to clip. It is not
+used for the whole state; see decision 7.
 
 ## 4. Trails are split only where they share an OSM node
 
@@ -31,3 +31,9 @@ roads). That is fine for showing and searching trails, but routing in Phase 6 wi
 
 Reloading from scratch in one transaction is simpler than merging changes, and handles ways deleted or
 re-split in OpenStreetMap. The cost is that only one area can be loaded at a time.
+
+## 7. Geofabrik for the whole state
+
+The public Overpass server is often full and asks automated users to go elsewhere. Geofabrik publishes
+a daily file with a checksum. It has none for Himachal Pradesh alone, so we download its Northern Zone
+file (226 MB) and clip it to the state boundary found in the same file. Reading it needs `osmium`.

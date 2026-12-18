@@ -7,7 +7,7 @@ licence and attribution terms at that point.
 
 | Source | Use | Licence | Attribution |
 | --- | --- | --- | --- |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright), via the [Overpass API](https://overpass-api.de/) | Trails and points of interest | ODbL 1.0 | "© OpenStreetMap contributors", linked to the copyright page and visible on the map |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/asia/india/northern-zone.html) and the [Overpass API](https://overpass-api.de/) | Trails and points of interest | ODbL 1.0 | "© OpenStreetMap contributors", linked to the copyright page and visible on the map |
 
 `data/sample/jakhu.json` is an unmodified Overpass extract of Jakhu Hill, Shimla, from 18 December 2026.
 It is © OpenStreetMap contributors and available under the ODbL, not this repository's MIT licence.

@@ -3,7 +3,7 @@
 A free, open-source app for discovering, navigating and recording trails, starting with
 Himachal Pradesh, India. No paywalled features, and only openly licensed data.
 
-> **Status: early development.** The data pipeline works for a test area around Shimla.
+> **Status: early development.** The data pipeline loads trails for all of Himachal Pradesh.
 > The API and web app are not built yet; see the [roadmap](#roadmap).
 
 ## How it will work
@@ -24,7 +24,7 @@ flowchart LR
 | [`api/`](api/) | FastAPI service for trail search and details |
 | [`web/`](web/) | React + TypeScript + MapLibre frontend |
 | [`data/`](data/) | Local data, gitignored except for small samples |
-| [`docs/`](docs/) | Data sources and design decisions |
+| [`docs/`](docs/) | Data sources, data report and design decisions |
 
 ## Getting started
 
@@ -66,14 +66,12 @@ later, delete the data and start again.
 ### Load trail data
 
 With the database running and Python 3.11+ installed, follow the [pipeline guide](pipeline/README.md)
-to load the Shimla trails.
+to load the trails of Himachal Pradesh. The [data report](docs/DATA_REPORT.md) shows what you get.
 
 ## Roadmap
 
 - [x] **Phase 0:** repository structure and local PostGIS
-- [ ] **Phase 1:** OSM data pipeline
-  - [x] Shimla test area
-  - [ ] All of Himachal Pradesh
+- [x] **Phase 1:** OSM data pipeline for Himachal Pradesh
 - [ ] **Phase 2:** API with search, filters, elevation profiles and GPX export
 - [ ] **Phase 3:** web map with trail pages and elevation charts
 - [ ] **Phase 4:** track recording and GPX import/export
