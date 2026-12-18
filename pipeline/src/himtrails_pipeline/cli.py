@@ -1,0 +1,63 @@
+"""Command line entry point: download an area, build its trail graph and load it."""
+
+import argparse
+import sys
+from collections import Counter
+from pathlib import Path
+
+import psycopg
+import requests
+
+from himtrails_pipeline import db, osm
+from himtrails_pipeline.graph import Segment, count_components, node_degrees, split_ways
+
+
+def summarise(data: osm.OsmData, segments: list[Segment]) -> str:
+    degrees = node_degrees(segments)
+    total = len(data.ways)
+
+    def tagged(key: str) -> str:
+        return f"{sum(key in way.tags for way in data.ways)} of {total}"
+
+    highways = Counter(way.tags["highway"] for way in data.ways)
+    pois = Counter(poi.kind for poi in data.pois)
+    rows = [
+        ("OSM data from", data.timestamp),
+        ("Ways", f"{total} ({', '.join(f'{k} {n}' for k, n in highways.most_common())})"),
+        ("Segments", len(segments)),
+        ("Total length", f"{sum(s.length_m for s in segments) / 1000:.1f} km"),
+        ("Junctions", sum(degree >= 3 for degree in degrees.values())),
+        ("Separate networks", count_components(segments)),
+        ("Ways with a name", tagged("name")),
+        ("Ways with surface", tagged("surface")),
+        ("Ways with sac_scale", tagged("sac_scale")),
+        ("Points of interest", ", ".join(f"{k} {n}" for k, n in pois.most_common()) or "none"),
+    ]
+    return "\n".join(f"{label + ':':<21}{value}" for label, value in rows)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="himtrails-pipeline", description=__doc__)
+    parser.add_argument("area", choices=sorted(osm.AREAS))
+    parser.add_argument("--refresh", action="store_true", help="download again, ignoring the cache")
+    parser.add_argument("--dry-run", action="store_true", help="don't write to the database")
+    parser.add_argument(
+        "--raw-dir", type=Path, default=Path("data/raw"), help="download cache (default: data/raw)"
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        path = args.raw_dir / f"{args.area}.json"
+        data = osm.parse(osm.download(args.area, path, args.refresh))
+        segments = split_ways(data.ways, data.nodes)
+        print(summarise(data, segments))
+        if args.dry_run:
+            print("Dry run: database not changed")
+            return 0
+        with db.connect() as conn:
+            db.load(conn, args.area, data, segments)
+        print("Loaded into PostGIS")
+    except (osm.OverpassError, requests.RequestException, psycopg.Error, ValueError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return 0
