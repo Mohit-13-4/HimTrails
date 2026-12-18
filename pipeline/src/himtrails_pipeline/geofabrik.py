@@ -6,8 +6,8 @@ from pathlib import Path
 import osmium
 import requests
 import shapely
-from osmium.filter import EntityFilter, TagFilter
-from osmium.osm import AREA, NODE, WAY
+from osmium.filter import EntityFilter, IdFilter, TagFilter
+from osmium.osm import AREA, NODE, RELATION, WAY
 from shapely.geometry import LineString, Point
 from shapely.geometry.base import BaseGeometry
 
@@ -18,6 +18,7 @@ from himtrails_pipeline.osm import (
     Coordinate,
     OsmData,
     Poi,
+    Route,
     Way,
     is_trail,
     poi_kind,
@@ -68,8 +69,51 @@ def read_boundary(path: Path) -> BaseGeometry:
     raise ValueError(f"No complete boundary for {STATE_CODE} in {path}")
 
 
+def read_routes(path: Path, boundary: BaseGeometry) -> list[Route]:
+    """Read named hiking routes that enter the state, including their road sections.
+
+    Like trails, routes that cross the state boundary are kept whole.
+    """
+    hiking = TagFilter(("route", "hiking"), ("route", "foot"))
+    relations = [
+        # dict.fromkeys drops repeats, e.g. the way back along the same path, but keeps the order
+        (r.id, dict(r.tags), list(dict.fromkeys(m.ref for m in r.members if m.type == "w")))
+        for r in osmium.FileProcessor(path, RELATION).with_filter(hiking)
+        if "name" in r.tags
+    ]
+    members = {way_id for _, _, way_ids in relations for way_id in way_ids}
+    if not members:
+        return []
+
+    shapes: dict[int, tuple[Coordinate, ...]] = {}
+    in_state = set()
+    ways = (
+        osmium.FileProcessor(path, NODE | WAY)
+        .with_locations()
+        .with_filter(EntityFilter(WAY))
+        .with_filter(IdFilter(members))
+    )
+    for way in ways:
+        if len(way.nodes) < 2 or not all(n.location.valid() for n in way.nodes):
+            continue
+        shapes[way.id] = tuple((n.lon, n.lat) for n in way.nodes)
+        if boundary.intersects(LineString(shapes[way.id])):
+            in_state.add(way.id)
+
+    return [
+        Route(
+            route_id,
+            tags,
+            {way_id: shapes[way_id] for way_id in way_ids if way_id in shapes},
+            complete=all(way_id in shapes for way_id in way_ids),
+        )
+        for route_id, tags, way_ids in relations
+        if not in_state.isdisjoint(way_ids)
+    ]
+
+
 def read(path: Path) -> OsmData:
-    """Read trails and points of interest in the state.
+    """Read trails, hiking routes and points of interest in the state.
 
     Trails crossing the state boundary are kept whole, so they are never cut short.
     """
@@ -115,4 +159,4 @@ def read(path: Path) -> OsmData:
         timestamp = reader.header().get("osmosis_replication_timestamp")
     if not timestamp:
         raise ValueError(f"{path} does not say when its data was exported")
-    return OsmData(timestamp, nodes, ways, pois)
+    return OsmData(timestamp, nodes, ways, pois, read_routes(path, boundary))

@@ -5,6 +5,7 @@ import pytest
 
 from himtrails_pipeline.db import load
 from himtrails_pipeline.graph import split_ways
+from himtrails_pipeline.osm import Route
 
 
 @pytest.fixture
@@ -42,13 +43,34 @@ def test_stored_geometry_agrees_with_the_graph(conn, sample, segments):
     assert mismatches == 0
 
 
+def test_load_routes(conn, sample, segments):
+    first, second = sample.ways[:2]
+    lines = {way.id: tuple(sample.nodes[n] for n in way.node_ids) for way in (first, second)}
+    lines[-1] = ((77.0, 31.0), (77.0, 31.01))  # a road section, which is not in the ways table
+    route = Route(7, {"name": "Jakhu Walk", "network": "lwn"}, lines, complete=True)
+    data = dataclasses.replace(sample, routes=[route])
+    load(conn, "jakhu", data, segments)
+    load(conn, "jakhu", data, segments)
+
+    row = conn.execute("""
+        SELECT id, name, complete, tags->>'network', ST_NumGeometries(geom),
+               abs(ST_Length(geom::geography) - length_m) < 0.01,
+               (min_lon, min_lat, max_lon, max_lat)
+                   = (ST_XMin(geom), ST_YMin(geom), ST_XMax(geom), ST_YMax(geom))
+        FROM routes
+    """).fetchall()
+    assert row == [(7, "Jakhu Walk", True, "lwn", 3, True, True)]
+    linked = conn.execute("SELECT way_id FROM route_ways WHERE route_id = 7").fetchall()
+    assert {way_id for (way_id,) in linked} == {first.id, second.id}
+
+
 def test_spatial_indexes_exist(conn, sample, segments):
     load(conn, "jakhu", sample, segments)
     rows = conn.execute("""
         SELECT tablename FROM pg_indexes
         WHERE schemaname = current_schema() AND indexdef LIKE '%USING gist%'
     """).fetchall()
-    assert {table for (table,) in rows} == {"nodes", "segments", "pois"}
+    assert {table for (table,) in rows} == {"nodes", "segments", "pois", "routes"}
 
 
 def test_reloading_replaces_data(conn, sample, segments):

@@ -77,6 +77,32 @@ def test_read_finds_points_of_interest_in_the_state(osm_file):
     assert pois[1].coordinate == pytest.approx((77.5, 31.6))
 
 
+def test_read_finds_named_hiking_routes_in_the_state(osm_file):
+    def relation(relation_id, way_ids, **tags):
+        members = "".join(f'<member type="way" ref="{w}" role=""/>' for w in way_ids)
+        tags = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
+        return f'<relation id="{relation_id}" version="1">{members}{tags}</relation>'
+
+    routes = geofabrik.read(
+        osm_file(
+            more=relation(201, [102, 101, 104, 103, 101], route="hiking", name="Pass Trek")
+            + relation(202, [101, 999], route="foot", name="Partly Missing")
+            + relation(203, [103], route="hiking", name="Outside")
+            + relation(204, [101], route="hiking")
+            + relation(205, [101], route="bus", name="Bus")
+        )
+    ).routes
+
+    assert [(r.id, r.tags["name"], r.complete) for r in routes] == [
+        (201, "Pass Trek", True),
+        (202, "Partly Missing", False),
+    ]
+    # In order, without repeats, including the road (104) and the part outside the state (103).
+    assert list(routes[0].lines) == [102, 101, 104, 103]
+    assert routes[0].lines[102] == ((77.6, 31.5), (78.5, 31.5))
+    assert list(routes[1].lines) == [101]
+
+
 def test_read_needs_the_state_boundary(osm_file):
     with pytest.raises(ValueError, match="No complete boundary"):
         geofabrik.read(osm_file(state="IN-PB"))

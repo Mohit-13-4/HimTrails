@@ -7,10 +7,10 @@ from importlib.resources import files
 import psycopg
 import shapely
 from psycopg.types.json import Jsonb
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, MultiLineString, Point
 
-from himtrails_pipeline.graph import Segment, node_degrees
-from himtrails_pipeline.osm import OsmData
+from himtrails_pipeline.graph import Segment, length_m, node_degrees
+from himtrails_pipeline.osm import OsmData, Route
 
 
 def connect(**options) -> psycopg.Connection:
@@ -30,6 +30,15 @@ def connect(**options) -> psycopg.Connection:
 
 def _ewkb(geometry) -> str:
     return shapely.to_wkb(shapely.set_srid(geometry, 4326), hex=True, include_srid=True)
+
+
+def _route_row(route: Route) -> tuple:
+    shape = MultiLineString(list(route.lines.values()))
+    length = sum(length_m(line) for line in route.lines.values())
+    return (route.id, route.tags["name"], length, route.complete, *shape.bounds) + (
+        Jsonb(route.tags),
+        _ewkb(shape),
+    )
 
 
 def _copy(cursor: psycopg.Cursor, target: str, rows: Iterable[tuple]) -> None:
@@ -52,7 +61,7 @@ def load(conn: psycopg.Connection, area: str, data: OsmData, segments: list[Segm
 
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(files("himtrails_pipeline").joinpath("schema.sql").read_text("utf-8"))
-        cur.execute("TRUNCATE ways, nodes, segments, pois")
+        cur.execute("TRUNCATE ways, nodes, segments, pois, routes, route_ways")
         _copy(
             cur,
             "ways (id, highway, name, surface, sac_scale, access, tags)",
@@ -93,6 +102,16 @@ def load(conn: psycopg.Connection, area: str, data: OsmData, segments: list[Segm
                 + (_ewkb(Point(p.coordinate)),)
                 for p in data.pois
             ),
+        )
+        _copy(
+            cur,
+            "routes (id, name, length_m, complete, min_lon, min_lat, max_lon, max_lat, tags, geom)",
+            (_route_row(r) for r in data.routes),
+        )
+        _copy(
+            cur,
+            "route_ways (route_id, way_id)",
+            ((r.id, way_id) for r in data.routes for way_id in r.lines if way_id in used_ways),
         )
         cur.execute(
             "INSERT INTO imports (area, osm_time, segments) VALUES (%s, %s, %s)",

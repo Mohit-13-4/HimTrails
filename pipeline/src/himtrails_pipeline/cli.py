@@ -32,6 +32,7 @@ def summarise(data: osm.OsmData, segments: list[Segment]) -> str:
 
     highways = Counter(way.tags["highway"] for way in data.ways)
     pois = Counter(poi.kind for poi in data.pois)
+    incomplete = sum(not route.complete for route in data.routes)
     rows = [
         ("OSM data from", data.timestamp),
         ("Ways", f"{total} ({', '.join(f'{k} {n}' for k, n in highways.most_common())})"),
@@ -42,6 +43,7 @@ def summarise(data: osm.OsmData, segments: list[Segment]) -> str:
         ("Ways with a name", tagged("name")),
         ("Ways with surface", tagged("surface")),
         ("Ways with sac_scale", tagged("sac_scale")),
+        ("Hiking routes", f"{len(data.routes)} ({incomplete} incomplete)"),
         ("Points of interest", ", ".join(f"{k} {n}" for k, n in pois.most_common()) or "none"),
     ]
     return "\n".join(f"{label + ':':<21}{value}" for label, value in rows)

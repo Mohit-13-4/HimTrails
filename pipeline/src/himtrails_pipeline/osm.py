@@ -3,7 +3,7 @@
 import json
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import requests
@@ -55,11 +55,22 @@ class Poi:
 
 
 @dataclass(frozen=True)
+class Route:
+    """A named hiking route, which OpenStreetMap stores as a relation grouping several ways."""
+
+    id: int
+    tags: dict[str, str]
+    lines: dict[int, tuple[Coordinate, ...]]  # way id -> shape, including any road sections
+    complete: bool  # False if some of its ways are missing from the source file
+
+
+@dataclass(frozen=True)
 class OsmData:
     timestamp: str  # when Overpass last synced with OpenStreetMap
     nodes: dict[int, Coordinate]
     ways: list[Way]
     pois: list[Poi]
+    routes: list[Route] = field(default_factory=list)
 
 
 def build_query(bbox: tuple[float, float, float, float]) -> str:
