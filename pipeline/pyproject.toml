@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "himtrails-pipeline"
+version = "0.1.0"
+description = "Builds the HimTrails trail graph from OpenStreetMap and loads it into PostGIS"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "pyproj>=3.6",
+    "requests>=2.31",
+    "shapely>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+himtrails-pipeline = "himtrails_pipeline.cli:main"
+
+[tool.setuptools.package-data]
+himtrails_pipeline = ["schema.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
