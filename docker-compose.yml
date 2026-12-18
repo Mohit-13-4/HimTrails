@@ -1,0 +1,30 @@
+# Local development database. Start with: docker compose up -d --wait
+# The defaults below are for local use only. Override them in a .env file (see README.md).
+name: himtrails
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-himtrails}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-himtrails}
+      POSTGRES_DB: ${POSTGRES_DB:-himtrails}
+    ports:
+      # Bound to localhost so the database is not reachable from the network.
+      # 5433 avoids clashing with a PostgreSQL already installed on the machine.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP: the temporary server used during first-time init only listens on a socket,
+      # so this does not report healthy until the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      # First-time init can take minutes on a slow disk. Success within this period counts immediately.
+      start_period: 5m
+
+volumes:
+  db_data:

@@ -1,0 +1,48 @@
+# Secrets and local config
+.env
+.env.*
+*.pem
+*.key
+
+# Data: everything is ignored except the README and small samples
+/data/*
+!/data/README.md
+!/data/sample/
+
+# Large geodata, wherever it ends up
+*.osm.pbf
+*.pmtiles
+*.mbtiles
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+/pipeline/build/
+/pipeline/dist/
+/api/build/
+/api/dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# Node / Vite
+node_modules/
+/web/dist/
+/web/dev-dist/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

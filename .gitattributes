@@ -1,0 +1,9 @@
+# Store text files with LF in the repository
+* text=auto
+# Scripts that run inside Linux containers must stay LF on Windows checkouts too
+*.sh text eol=lf
+*.sql text eol=lf
+
+*.pbf binary
+*.pmtiles binary
+*.tif binary
