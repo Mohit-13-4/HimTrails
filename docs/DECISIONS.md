@@ -37,3 +37,10 @@ re-split in OpenStreetMap. The cost is that only one area can be loaded at a tim
 The public Overpass server is often full and asks automated users to go elsewhere. Geofabrik publishes
 a daily file with a checksum. It has none for Himachal Pradesh alone, so we download its Northern Zone
 file (226 MB) and clip it to the state boundary found in the same file. Reading it needs `osmium`.
+
+## 8. Hiking routes carry their own geometry
+
+OpenStreetMap stores a trek such as Hampta Pass as a relation grouping many ways. About 14% of those
+ways in our routes are roads, which we don't import as trails (decision 5). Building routes only from
+the `ways` table would leave holes, so each route stores its full shape, and `route_ways` links it to
+the trails it follows.

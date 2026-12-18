@@ -3,7 +3,8 @@
 A free, open-source app for discovering, navigating and recording trails, starting with
 Himachal Pradesh, India. No paywalled features, and only openly licensed data.
 
-> **Status: early development.** The data pipeline loads trails for all of Himachal Pradesh.
+> **Status: early development.** The data pipeline loads trails and
+> named hiking routes for all of Himachal Pradesh.
 > The API and web app are not built yet; see the [roadmap](#roadmap).
 
 ## How it will work

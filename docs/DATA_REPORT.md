@@ -12,17 +12,32 @@ What the pipeline found in OpenStreetMap data exported on 17 December 2026, and 
 | Intersections | 3,901 |
 | Points of interest | 862 peaks, 575 water sources, 563 campsites, 172 viewpoints |
 
-These are mapped ways, not hikes: one trek is often made of many ways, and many tracks are farm or
-forest roads.
+Ways are not hikes: one trek is often made of many ways, and many tracks are farm or forest roads.
+Named hiking routes are closer to what people mean by a trek.
+
+### Hiking routes
+
+There are 316 named routes, with a median length of 7.9 km. They include Hampta Pass (25.1 km),
+Indrahar Pass (25.5 km), Sar Pass (33.2 km) and Barsheni to Mud (79.4 km).
+
+Things to know when using them:
+
+- **Lengths are of the mapped line.** A path walked out and back is counted once, so the walking
+  distance can be longer.
+- **Routes are kept whole,** even when most of one lies outside the state. The longest, Trans Jammu
+  Traverse (275.8 km), is an example.
+- **Two are incomplete,** because parts lie outside the source file: Sankri to Chitkul, and Doni to
+  Dhandarwari. They have `complete = false`.
+- **Three follow only roads:** Singhar Jot, Langza to Hikkim and Ghora Pas.
+- **Not imported:** two routes without a name, and routes made only of other routes, such as the Great
+  Himalayan Trail India.
 
 ## Gaps
 
-### Trek names are stored somewhere we don't read yet
+### Most trails have no name
 
-Only 1,007 ways (10%) have a name. OpenStreetMap often keeps a trek's name on a *route relation* that
-groups its ways. At least 315 hiking or foot routes use trails in our data, including Hampta Pass,
-Indrahar Pass, Sar Pass and Kinnaur Kailash. They cover 1,568 ways, 858 of which have no name of their
-own. Importing them is the most useful next improvement to the data.
+Only 1,007 ways (10%) have a name of their own. Hiking routes add a name for another 858, bringing it to
+1,865 (19%). The same trek may also appear as several routes, such as three to Bhrigu Lake.
 
 ### Coverage is very uneven
 
@@ -64,8 +79,8 @@ The trails form 4,002 separate networks, because many meet only by road. Includi
 - Inside the Shimla test area, the Geofabrik and Overpass results are identical: the same 188 ways with
   the same nodes, and the same points of interest.
 - The boundary used encloses 55,685 km²; the state's official area is 55,673 km².
-- Segment lengths calculated by the pipeline and by PostGIS give the same total, and every stored
+- Segment and route lengths calculated by the pipeline and by PostGIS agree, and every stored
   geometry is valid.
 
-The pipeline prints the main totals on each run. The district, route and road figures came from a
+The pipeline prints the main totals on each run. The district and road figures came from a
 one-off analysis.

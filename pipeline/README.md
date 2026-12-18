@@ -24,7 +24,7 @@ The first run downloads a 226 MB file to `data/raw/`; after that, a load takes a
 | Area | Source |
 | --- | --- |
 | `himachal` | Geofabrik's Northern Zone file, clipped to the state boundary |
-| `shimla`, `jakhu` | Overpass API; small areas for quick experiments |
+| `shimla`, `jakhu` | Overpass API; small areas for quick experiments, without hiking routes |
 
 | Option | Effect |
 | --- | --- |
@@ -41,7 +41,7 @@ The connection uses the same `POSTGRES_*` variables and defaults as `docker-comp
 
 1. **Download** (`geofabrik.py`, or `osm.py` for small areas): gets `highway` = `path`, `track`, `footway`,
    `steps` or `bridleway`, plus peaks, water sources, campsites and viewpoints. Trails that cross the
-   area's edge are kept whole.
+   area's edge are kept whole. Geofabrik data also includes named hiking routes.
 2. **Split** (`graph.py`): cuts each way at every node shared with another trail, or where it meets
    itself. Computes length in metres (horizontal distance) and a bounding box per segment.
 3. **Load** (`db.py`, `schema.sql`): writes the tables below.
@@ -51,6 +51,8 @@ The connection uses the same `POSTGRES_*` variables and defaults as `docker-comp
 | `ways` | One row per OSM way, with `surface`, `sac_scale`, `access` and all other tags |
 | `segments` | Graph edges: geometry, length, bounding box, start and end node |
 | `nodes` | Graph nodes: trail ends and intersections |
+| `routes` | Named hiking routes, with their full geometry including road sections |
+| `route_ways` | Which ways each route follows; roads are left out, as they aren't in `ways` |
 | `pois` | Peaks, water sources, campsites and viewpoints |
 | `imports` | History of loads: area, OSM data time, segment count |
 
