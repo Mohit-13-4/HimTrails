@@ -59,6 +59,8 @@ def test_gain_filter(client, all_trails):
     middle = gains[len(gains) // 2]
     found = client.get("/trails", params={"min_gain_m": middle, "limit": 100}).json()
     assert found["total"] == sum(g >= middle for g in gains)
+    at_most = client.get("/trails", params={"max_gain_m": middle, "limit": 100}).json()
+    assert at_most["total"] == sum(g <= middle for g in gains)
     by_gain = ids(client.get("/trails", params={"sort": "-gain", "limit": 100}))
     assert by_gain[-1] == NO_ELEVATION  # unknown gain sorts last
 
@@ -115,6 +117,7 @@ def test_trail_detail(client):
     assert profile[0][0] == 0
     assert profile[-1][0] == pytest.approx(trail["length_m"], abs=1)
     assert trail["min_ele_m"] <= trail["max_ele_m"]
+    assert all(trail[key] == round(trail[key]) for key in ("length_m", "gain_m", "max_ele_m"))
     assert any("Copernicus" in line for line in trail["attribution"])
 
 

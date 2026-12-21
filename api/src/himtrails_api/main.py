@@ -68,16 +68,21 @@ SUMMARY_COLUMNS = [
 ]
 
 
+def metres(value: float | None) -> float | None:
+    """Whole metres: the data isn't more accurate than that."""
+    return None if value is None else round(value)
+
+
 def summary_fields(row) -> dict:
     routes_used = sorted(row.routes, key=lambda r: r["name"])
     return {
         "id": row.id,
         "name": row.name,
         "highway": row.highway,
-        "length_m": row.length_m,
-        "gain_m": row.gain_m,
-        "loss_m": row.loss_m,
-        "max_ele_m": row.max_ele_m,
+        "length_m": metres(row.length_m),
+        "gain_m": metres(row.gain_m),
+        "loss_m": metres(row.loss_m),
+        "max_ele_m": metres(row.max_ele_m),
         "difficulty": DIFFICULTY_LEVELS.get(row.difficulty),
         "routes": [RouteRef(**r) for r in routes_used],
         "bbox": (row.min_lon, row.min_lat, row.max_lon, row.max_lat),
@@ -157,6 +162,10 @@ def list_trails(
         .join(routes, routes.c.id == route_ways.c.route_id)
         .where(route_ways.c.way_id == ways.c.id)
     )
+    # Filter on the same whole metres the API returns, so a trail shown with a gain of 150 m
+    # matches min_gain_m=150.
+    length = func.round(ways.c.length_m)
+    gain = func.round(ways.c.gain_m)
     conditions = []
     if q:
         pattern = f"%{escape_like(q)}%"
@@ -169,13 +178,13 @@ def list_trails(
     if box := parse_bbox(bbox):
         conditions.append(ways.c.geom.intersects(func.ST_MakeEnvelope(*box, 4326)))
     if min_length_km is not None:
-        conditions.append(ways.c.length_m >= min_length_km * 1000)
+        conditions.append(length >= min_length_km * 1000)
     if max_length_km is not None:
-        conditions.append(ways.c.length_m <= max_length_km * 1000)
+        conditions.append(length <= max_length_km * 1000)
     if min_gain_m is not None:
-        conditions.append(ways.c.gain_m >= min_gain_m)
+        conditions.append(gain >= min_gain_m)
     if max_gain_m is not None:
-        conditions.append(ways.c.gain_m <= max_gain_m)
+        conditions.append(gain <= max_gain_m)
     if difficulty:
         levels = [level for level, label in DIFFICULTY_LEVELS.items() if label in difficulty]
         conditions.append(ways.c.difficulty.in_(levels))
@@ -227,8 +236,8 @@ def get_trail(trail_id: int, db: Db):
         surface=row.surface,
         sac_scale=row.sac_scale,
         access=row.access,
-        min_ele_m=row.min_ele_m,
-        max_grade_pct=row.max_grade_pct,
+        min_ele_m=metres(row.min_ele_m),
+        max_grade_pct=None if row.max_grade_pct is None else round(row.max_grade_pct, 1),
         tags=row.tags,
         osm_url=f"https://www.openstreetmap.org/way/{trail_id}",
         geometry=json.loads(row.geojson),

@@ -32,6 +32,35 @@ Things to know when using them:
 - **Not imported:** two routes without a name, and routes made only of other routes, such as the Great
   Himalayan Trail India.
 
+### Elevation
+
+Every trail has an elevation profile. They range from 252 m to 6,092 m above sea level, and
+difficulty ratings come out as follows:
+
+| Difficulty | Trails | Average length | Average ascent |
+| --- | ---: | ---: | ---: |
+| Easy | 6,608 | 353 m | 33 m |
+| Moderate | 1,629 | 1.0 km | 148 m |
+| Hard | 1,341 | 1.7 km | 278 m |
+| Very hard | 159 | 10.1 km | 1,396 m |
+
+Most trails are short pieces of a longer walk, so most are rated easy on their own.
+
+Checks against known heights:
+
+| Place | Highest point on its trails | Published height |
+| --- | ---: | ---: |
+| Hampta Pass | 4,295 m | about 4,270 m |
+| Indrahar Pass | 4,339 m | about 4,342 m |
+| Kareri Lake | 2,945 m | about 2,934 m |
+
+For the 307 mapped peaks with a surveyed `ele` tag, the model's height at the peak is a median of 26 m
+off (84% within 100 m), and usually lower, since a 30 m pixel rarely sits exactly on a summit.
+
+GLO-30 is a *surface* model: in forests and towns it gives the height of treetops and roofs rather than
+the ground. The 5 m threshold for counting ascent filters out much of that noise, but gain figures in
+forest are still somewhat high, and the steepest-stretch figure can be too.
+
 ## Gaps
 
 ### Most trails have no name

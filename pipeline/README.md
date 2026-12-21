@@ -19,7 +19,8 @@ himtrails-pipeline himachal
 
 On Linux or macOS, activate with `source pipeline/.venv/bin/activate` instead.
 
-The first run downloads a 226 MB file to `data/raw/`; after that, a load takes about a minute.
+The first run downloads a 226 MB OpenStreetMap file and about 430 MB of elevation tiles to `data/raw/`.
+After that, a load takes a few minutes, mostly spent reading those files.
 
 | Area | Source |
 | --- | --- |
@@ -29,7 +30,8 @@ The first run downloads a 226 MB file to `data/raw/`; after that, a load takes a
 | Option | Effect |
 | --- | --- |
 | `--dry-run` | Print the summary without writing to the database |
-| `--refresh` | Download again instead of using the copy in `data/raw/` |
+| `--refresh` | Download the OpenStreetMap data again instead of using the copy in `data/raw/` |
+| `--no-elevation` | Skip elevation, e.g. when offline; elevation columns are left empty |
 
 Each load **replaces** all trail data in the database, in one transaction. If it fails, the previous
 data stays.
@@ -44,11 +46,14 @@ The connection uses the same `POSTGRES_*` variables and defaults as `docker-comp
    area's edge are kept whole. Geofabrik data also includes named hiking routes.
 2. **Split** (`graph.py`): cuts each way at every node shared with another trail, or where it meets
    itself. Computes length in metres (horizontal distance) and a bounding box per segment.
-3. **Load** (`db.py`, `schema.sql`): writes the tables below.
+3. **Elevation** (`dem.py`, `elevation.py`): samples the Copernicus GLO-30 model about every 30 m
+   along each trail, then computes ascent, descent, the steepest stretch and a difficulty rating. See
+   the [API guide](../api/README.md#elevation-and-difficulty) for how these are defined.
+4. **Load** (`db.py`, `schema.sql`): rebuilds the tables below.
 
 | Table | Contents |
 | --- | --- |
-| `ways` | One row per OSM way, with `surface`, `sac_scale`, `access` and all other tags |
+| `ways` | One row per OSM way: geometry, length, elevation profile and figures, difficulty, OSM tags |
 | `segments` | Graph edges: geometry, length, bounding box, start and end node |
 | `nodes` | Graph nodes: trail ends and intersections |
 | `routes` | Named hiking routes, with their full geometry including road sections |

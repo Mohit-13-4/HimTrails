@@ -3,9 +3,9 @@
 A free, open-source app for discovering, navigating and recording trails, starting with
 Himachal Pradesh, India. No paywalled features, and only openly licensed data.
 
-> **Status: early development.** The data pipeline loads trails and
-> named hiking routes for all of Himachal Pradesh.
-> The API and web app are not built yet; see the [roadmap](#roadmap).
+> **Status: early development.** The data pipeline loads trails, named hiking routes and elevation
+> for all of Himachal Pradesh, and an API serves them. The web app is not built yet; see the
+> [roadmap](#roadmap).
 
 ## How it will work
 
@@ -64,16 +64,19 @@ Useful commands:
 The user, password and database name only apply when the database is first created. To change them
 later, delete the data and start again.
 
-### Load trail data
+### Load trail data and start the API
 
-With the database running and Python 3.11+ installed, follow the [pipeline guide](pipeline/README.md)
-to load the trails of Himachal Pradesh. The [data report](docs/DATA_REPORT.md) shows what you get.
+With the database running and Python 3.11+ installed:
+
+1. Follow the [pipeline guide](pipeline/README.md) to load the trails of Himachal Pradesh.
+   The [data report](docs/DATA_REPORT.md) shows what you get.
+2. Follow the [API guide](api/README.md) to serve them, with interactive docs at `/docs`.
 
 ## Roadmap
 
 - [x] **Phase 0:** repository structure and local PostGIS
 - [x] **Phase 1:** OSM data pipeline for Himachal Pradesh
-- [ ] **Phase 2:** API with search, filters, elevation profiles and GPX export
+- [x] **Phase 2:** API with search, filters, elevation profiles and GPX export
 - [ ] **Phase 3:** web map with trail pages and elevation charts
 - [ ] **Phase 4:** track recording and GPX import/export
 - [ ] **Phase 5:** installable PWA with offline maps
@@ -84,7 +87,9 @@ to load the trails of Himachal Pradesh. The [data report](docs/DATA_REPORT.md) s
 ## Data and licences
 
 The code is released under the [MIT License](LICENSE). Data keeps its own licence: trail data
-comes from © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors under the ODbL.
+comes from © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors under the ODbL, and
+elevation is produced using Copernicus WorldDEM-30 (© DLR e.V. 2010-2014 and © Airbus Defence and
+Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
 See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Safety
