@@ -1,0 +1,60 @@
+"""Shapes of API responses."""
+
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class Difficulty(StrEnum):
+    easy = "easy"
+    moderate = "moderate"
+    hard = "hard"
+    very_hard = "very_hard"
+
+
+# Stored as 1 to 4 by the pipeline
+DIFFICULTY_LEVELS = {1: Difficulty.easy, 2: Difficulty.moderate, 3: Difficulty.hard}
+DIFFICULTY_LEVELS[4] = Difficulty.very_hard
+
+
+class RouteRef(BaseModel):
+    id: int = Field(description="OpenStreetMap relation id")
+    name: str
+
+
+class TrailSummary(BaseModel):
+    id: int = Field(description="OpenStreetMap way id")
+    name: str | None = Field(description="The trail's own name; often missing, see routes")
+    highway: str = Field(description="OpenStreetMap highway type, such as path or track")
+    length_m: float
+    gain_m: float | None = Field(description="Total ascent; null if elevation is unavailable")
+    loss_m: float | None
+    max_ele_m: float | None = Field(description="Highest point, in metres above sea level")
+    difficulty: Difficulty | None
+    routes: list[RouteRef] = Field(description="Named hiking routes that use this trail")
+    bbox: tuple[float, float, float, float] = Field(
+        description="min_lon, min_lat, max_lon, max_lat"
+    )
+
+
+class TrailPage(BaseModel):
+    total: int = Field(description="Number of trails matching the filters")
+    limit: int
+    offset: int
+    items: list[TrailSummary]
+
+
+class TrailDetail(TrailSummary):
+    surface: str | None
+    sac_scale: str | None = Field(description="OpenStreetMap hiking difficulty scale")
+    access: str | None
+    min_ele_m: float | None
+    max_grade_pct: float | None = Field(description="Steepest stretch of at least 200 m")
+    tags: dict[str, str] = Field(description="All OpenStreetMap tags")
+    osm_url: str
+    geometry: dict[str, Any] = Field(description="GeoJSON LineString")
+    profile: list[tuple[float, float]] | None = Field(
+        description="[distance_m, elevation_m] about every 30 m from the start"
+    )
+    attribution: list[str]
