@@ -70,7 +70,20 @@ def test_spatial_indexes_exist(conn, sample, segments):
         SELECT tablename FROM pg_indexes
         WHERE schemaname = current_schema() AND indexdef LIKE '%USING gist%'
     """).fetchall()
-    assert {table for (table,) in rows} == {"nodes", "segments", "pois", "routes"}
+    assert {table for (table,) in rows} == {"ways", "nodes", "segments", "pois", "routes"}
+
+
+def test_load_leaves_tables_in_other_schemas_alone(conn, sample, segments):
+    schema = conn.execute("SELECT current_schema()").fetchone()[0]
+    other = f"{schema}_other"
+    conn.execute(f"CREATE SCHEMA {other}")
+    try:
+        conn.execute(f"CREATE TABLE {other}.ways (id int)")
+        conn.execute(f"SET search_path TO {schema}, {other}, public")
+        load(conn, "jakhu", sample, segments)
+        assert conn.execute(f"SELECT to_regclass('{other}.ways')").fetchone()[0] is not None
+    finally:
+        conn.execute(f"DROP SCHEMA {other} CASCADE")
 
 
 def test_reloading_replaces_data(conn, sample, segments):

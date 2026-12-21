@@ -9,9 +9,11 @@ description = "Builds the HimTrails trail graph from OpenStreetMap and loads it 
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
+    "numpy>=1.26",
     "osmium>=4.0",
     "psycopg[binary]>=3.2",
     "pyproj>=3.6",
+    "rasterio>=1.4",
     "requests>=2.31",
     "shapely>=2.0",
 ]
