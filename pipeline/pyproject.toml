@@ -23,6 +23,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 himtrails-pipeline = "himtrails_pipeline.cli:main"
+himtrails-basemap = "himtrails_pipeline.basemap:main"
 
 [tool.setuptools.package-data]
 himtrails_pipeline = ["schema.sql"]
