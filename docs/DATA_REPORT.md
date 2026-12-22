@@ -10,7 +10,7 @@ What the pipeline found in OpenStreetMap data exported on 17 December 2026, and 
 | Segments | 13,280 |
 | Total length | 7,837 km (paths 4,381 km, tracks 3,188 km) |
 | Intersections | 3,901 |
-| Points of interest | 862 peaks, 575 water sources, 563 campsites, 172 viewpoints |
+| Points of interest | 862 peaks, 348 passes, 575 water sources, 563 campsites, 172 viewpoints |
 
 Ways are not hikes: one trek is often made of many ways, and many tracks are farm or forest roads.
 Named hiking routes are closer to what people mean by a trek.
@@ -67,6 +67,13 @@ forest are still somewhat high, and the steepest-stretch figure can be too.
 
 Only 1,007 ways (10%) have a name of their own. Hiking routes add a name for another 858, bringing it to
 1,865 (19%). The same trek may also appear as several routes, such as three to Bhrigu Lake.
+
+Names that exist often differ from what a trek is called. Routes and their trails are usually named
+after their ends, so the Pin Parvati Pass trek is the route "Barsheni to Mud", and its trails have names
+such as "Parvati Base Camp to Shepherd Camp". Passes are often named in a local language: "Jot", "La",
+"Ghati" and "Gali" all mean pass. Searching places as well as trails helps (see
+[decision 20](DECISIONS.md#20-search-matches-words-and-finds-places-too)); the lasting fix is better names
+in OpenStreetMap, such as an `alt_name` on the route.
 
 ### Coverage is very uneven
 

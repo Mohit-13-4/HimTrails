@@ -100,8 +100,9 @@ setup. It means the map needs a connection for labels; Phase 5 (offline) will ho
 ## 17. The map and the list share one set of filters
 
 Filters become both an API query for the list and a MapLibre filter on the tiles' fields, so the map
-hides the same trails as the list without loading new tiles. The list shows trails in view, sorted
-by name so named trails come first, and includes unnamed ones because the map does too (decision 12).
+hides the same trails as the list without loading new tiles. Without a search, the list shows trails
+in view, sorted by name so named trails come first, and includes unnamed ones because the map does too
+(decision 12). A search covers the whole state (decision 20).
 
 ## 18. The open trail and map position live in the URL
 
@@ -114,3 +115,27 @@ development.
 
 One small chart doesn't justify adding a charting library to the download. The chart is an SVG path
 with a pointer readout, about a hundred lines, and is easy to test.
+
+## 20. Search matches words, and finds places too
+
+Testing showed that searching "pin parvati pass trek" found nothing, though the trek is mapped: its
+route is "Barsheni to Mud", and only the pass carries the name. So:
+
+- Each word must appear in a name, in any order, and filler words such as "trek" are ignored. Words
+  match parts of names (`ILIKE`); a search takes about 25 ms over 10,000 trails, with no search
+  engine needed.
+- Passes are imported as points of interest, and `/places` searches them with peaks, campsites,
+  viewpoints and water sources. Choosing a place moves the map there, so the list shows its trails.
+  Words like "pass" or "jot" also match a place's kind, because OSM often uses local words for pass.
+- A search covers the whole state, not just the map view, as people search for treks they can't see.
+
+There is no spelling tolerance yet ("Hampta" and "Hamta" are different words). PostgreSQL's `pg_trgm`
+could add it if needed.
+
+## 21. JIT compilation is off for the API
+
+PostgreSQL compiles a query to machine code (JIT) when it expects the query to be expensive. It
+overestimated a three-word search, which then spent 334 ms compiling and a few running, twice per
+request. The API's queries are all short, so its connections turn JIT off; the busiest zoom 8 map
+tile also went from about 110 ms to 70 ms. Route lookups in `/trails` are written as `id IN (...)`, which
+PostgreSQL estimates correctly, so they would stay fast even with JIT on.
