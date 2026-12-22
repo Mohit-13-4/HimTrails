@@ -47,6 +47,27 @@ def test_query_has_bbox_and_every_trail_type():
     assert '"^(path|track|footway|steps|bridleway)$"](31.0,77.0,31.1,77.1)' in query
 
 
+def test_query_asks_for_passes():
+    query = osm.build_query((31.0, 77.0, 31.1, 77.1))
+    assert 'nwr["mountain_pass"="yes"]' in query
+    assert 'nwr["natural"="saddle"]' in query
+
+
+@pytest.mark.parametrize(
+    ("tags", "kind"),
+    [
+        ({"mountain_pass": "yes", "natural": "saddle"}, "pass"),
+        ({"natural": "saddle", "name": "Indrahar Jot"}, "pass"),
+        ({"mountain_pass": "yes", "tourism": "viewpoint"}, "pass"),
+        ({"tourism": "viewpoint"}, "viewpoint"),
+        ({"mountain_pass": "no"}, None),
+        ({"highway": "path"}, None),
+    ],
+)
+def test_poi_kind(tags, kind):
+    assert osm.poi_kind(tags) == kind
+
+
 def test_parse_separates_trails_nodes_and_pois():
     data = parse(
         {"type": "way", "id": 1, "nodes": [10, 11], "tags": {"highway": "path"}},

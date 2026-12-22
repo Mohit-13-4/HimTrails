@@ -12,7 +12,9 @@ OSM_FILE = """<osm version="0.6">
   <node id="3" version="1" lat="32.0" lon="78.0"/>
   <node id="4" version="1" lat="32.0" lon="77.0"/>
   <node id="10" version="1" lat="31.5" lon="77.4"/>
-  <node id="11" version="1" lat="31.5" lon="77.6"/>
+  <node id="11" version="1" lat="31.5" lon="77.6">
+    <tag k="mountain_pass" v="yes"/><tag k="name" v="Test Jot"/>
+  </node>
   <node id="12" version="1" lat="31.5" lon="78.5"/>
   <node id="13" version="1" lat="31.5" lon="78.6"/>
   <node id="14" version="1" lat="31.7" lon="77.4"/>
@@ -70,11 +72,12 @@ def test_read_clips_to_the_state_but_keeps_crossing_trails_whole(osm_file):
 def test_read_finds_points_of_interest_in_the_state(osm_file):
     pois = geofabrik.read(osm_file()).pois
     assert [(p.osm_type, p.osm_id, p.kind) for p in pois] == [
+        ("node", 11, "pass"),  # also part of a trail
         ("node", 20, "peak"),
         ("way", 105, "camp_site"),
     ]
-    assert pois[0].tags["name"] == "चोटी"
-    assert pois[1].coordinate == pytest.approx((77.5, 31.6))
+    assert pois[1].tags["name"] == "चोटी"
+    assert pois[2].coordinate == pytest.approx((77.5, 31.6))
 
 
 def test_read_finds_named_hiking_routes_in_the_state(osm_file):

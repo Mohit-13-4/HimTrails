@@ -14,8 +14,11 @@ RETRY_STATUSES = {429, 502, 503, 504}
 
 TRAIL_HIGHWAYS = ("path", "track", "footway", "steps", "bridleway")
 
-# (tag key, tag value) -> kind stored in the pois table
+# (tag key, tag value) -> kind stored in the pois table. The first match wins, so passes come
+# first: a pass may also be tagged as a viewpoint.
 POI_KINDS = {
+    ("mountain_pass", "yes"): "pass",  # usually a node on the trail that crosses the pass
+    ("natural", "saddle"): "pass",  # the low point of a ridge, often mapped without a trail
     ("natural", "peak"): "peak",
     ("natural", "spring"): "water",
     ("amenity", "drinking_water"): "water",
