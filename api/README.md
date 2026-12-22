@@ -30,6 +30,7 @@ The API connects with the same `POSTGRES_*` variables or `DATABASE_URL` as the p
 | `GET /trails/{id}` | One trail with its geometry (GeoJSON), elevation profile and all OSM tags |
 | `GET /trails/{id}/gpx` | The trail as a GPX track with elevations, for GPS devices and other apps |
 | `GET /health` | Whether the database is reachable, and the date of its OpenStreetMap data |
+| `GET /tiles/{z}/{x}/{y}.mvt` | Map tiles of trails and points of interest, for the web map |
 
 Filters for `GET /trails`, all optional:
 
@@ -71,6 +72,18 @@ pipeline ran with `--no-elevation`.
    `demanding_mountain_hiking` hard, any alpine grade very hard.
 
 The rules can only raise a rating, never lower it.
+
+## Map tiles
+
+`/tiles/{z}/{x}/{y}.mvt` returns [vector tiles](https://github.com/mapbox/vector-tile-spec) made by PostGIS
+from the loaded data, so the map always matches the database. Browsers may cache them for an hour.
+
+| Layer | From zoom | Fields |
+| --- | --- | --- |
+| `trails` | 8 | Feature id = trail id; `name` (its own, or a route's), `highway`, `difficulty` (1 easy to 4 very hard), `length_m`, `gain_m` |
+| `pois` | 10 | `kind` (`peak`, `water`, `camp_site` or `viewpoint`), `name`, `ele` |
+
+The trail fields are the ones the list filters use, so the web app can hide the same trails on the map.
 
 ## Tests
 

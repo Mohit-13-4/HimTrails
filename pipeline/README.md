@@ -61,6 +61,29 @@ The connection uses the same `POSTGRES_*` variables and defaults as `docker-comp
 | `pois` | Peaks, water sources, campsites and viewpoints |
 | `imports` | History of loads: area, OSM data time, segment count |
 
+## Basemap
+
+The web app draws its background map from a single file, `web/public/basemap/himachal.pmtiles`. To make
+it, with the same environment active:
+
+```
+himtrails-basemap
+```
+
+This cuts Himachal Pradesh out of [Protomaps](https://protomaps.com/)' daily map of the world, which is
+built from OpenStreetMap. It downloads only the parts it needs: a 79 MB file, with detail up to zoom 14.
+
+It uses Protomaps' `pmtiles` tool, which it downloads on the first run to `data/raw/tools/`. The version
+is fixed, and the download is checked against a known SHA-256 before it runs.
+
+| Option | Effect |
+| --- | --- |
+| `--build 20261221.pmtiles` | Use that day's world map instead of the newest |
+| `--maxzoom 15` | More detail, from 10 to 15 (default 14). Zoom 15 makes a file of about 140 MB |
+| `--output path` | Write somewhere else |
+
+The file is gitignored. Make it again to update the map.
+
 ## Results
 
 See [docs/DATA_REPORT.md](../docs/DATA_REPORT.md) for what we got for Himachal Pradesh and what is missing.

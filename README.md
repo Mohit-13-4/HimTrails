@@ -3,11 +3,27 @@
 A free, open-source app for discovering, navigating and recording trails, starting with
 Himachal Pradesh, India. No paywalled features, and only openly licensed data.
 
-> **Status: early development.** The data pipeline loads trails, named hiking routes and elevation
-> for all of Himachal Pradesh, and an API serves them. The web app is not built yet; see the
-> [roadmap](#roadmap).
+> **Status: early development.** It runs locally: a data pipeline loads the trails, named hiking
+> routes and elevation of all of Himachal Pradesh, an API serves them, and a web map lets you search
+> and explore them. Track recording and offline maps are next; see the [roadmap](#roadmap).
 
-## How it will work
+![The web map around Manali, with trails coloured by difficulty](docs/images/map.jpg)
+
+## What you can do
+
+- Browse every trail mapped in OpenStreetMap across Himachal Pradesh, coloured by difficulty, with
+  peaks, water sources, campsites and viewpoints
+- Search by name and filter by difficulty, type, length and ascent
+- Open a trail for its length, ascent, highest point and steepest stretch, an elevation chart and a
+  GPX file for your GPS or phone
+- Share a link to a trail or a map view
+
+<p>
+  <img src="docs/images/trail.jpg" alt="Trail page for the Hamta Pass trek, with its elevation chart" width="66%">
+  <img src="docs/images/phone.jpg" alt="The same trail page on a phone" width="30%">
+</p>
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -22,8 +38,8 @@ flowchart LR
 | Folder | Contents |
 | --- | --- |
 | [`pipeline/`](pipeline/) | Downloads and cleans OSM data, builds the trail graph, loads PostGIS |
-| [`api/`](api/) | FastAPI service for trail search and details |
-| [`web/`](web/) | React + TypeScript + MapLibre frontend |
+| [`api/`](api/) | FastAPI service for trail search, details, GPX and map tiles |
+| [`web/`](web/) | React + TypeScript + MapLibre web map |
 | [`data/`](data/) | Local data, gitignored except for small samples |
 | [`docs/`](docs/) | Data sources, data report and design decisions |
 
@@ -64,20 +80,21 @@ Useful commands:
 The user, password and database name only apply when the database is first created. To change them
 later, delete the data and start again.
 
-### Load trail data and start the API
+### Load the data and open the map
 
-With the database running and Python 3.11+ installed:
+With the database running, Python 3.11+ and Node.js 22.12+ installed:
 
-1. Follow the [pipeline guide](pipeline/README.md) to load the trails of Himachal Pradesh.
-   The [data report](docs/DATA_REPORT.md) shows what you get.
+1. Follow the [pipeline guide](pipeline/README.md) to load the trails of Himachal Pradesh and make
+   the basemap. The [data report](docs/DATA_REPORT.md) shows what you get.
 2. Follow the [API guide](api/README.md) to serve them, with interactive docs at `/docs`.
+3. Follow the [web app guide](web/README.md) to start the map at <http://localhost:5173>.
 
 ## Roadmap
 
 - [x] **Phase 0:** repository structure and local PostGIS
 - [x] **Phase 1:** OSM data pipeline for Himachal Pradesh
 - [x] **Phase 2:** API with search, filters, elevation profiles and GPX export
-- [ ] **Phase 3:** web map with trail pages and elevation charts
+- [x] **Phase 3:** web map with search, filters, trail pages and elevation charts
 - [ ] **Phase 4:** track recording and GPX import/export
 - [ ] **Phase 5:** installable PWA with offline maps
 - [ ] **Phase 6:** routing, difficulty model, popularity heatmap, wrong-turn alerts
@@ -87,9 +104,10 @@ With the database running and Python 3.11+ installed:
 ## Data and licences
 
 The code is released under the [MIT License](LICENSE). Data keeps its own licence: trail data
-comes from © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors under the ODbL, and
-elevation is produced using Copernicus WorldDEM-30 (© DLR e.V. 2010-2014 and © Airbus Defence and
-Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved).
+comes from © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors under the ODbL,
+the basemap is from [Protomaps](https://protomaps.com/), and elevation is produced using Copernicus
+WorldDEM-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under
+COPERNICUS by the European Union and ESA; all rights reserved).
 See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Safety

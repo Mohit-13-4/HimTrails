@@ -2,3 +2,5 @@ dist
 node_modules
 public/basemap
 package-lock.json
+# Markdown follows the hand-written style of the other docs in the repository
+*.md

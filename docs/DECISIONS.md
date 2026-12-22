@@ -75,3 +75,42 @@ screens should use `named=true`.
 Because every load replaces all the data, the pipeline drops and recreates its tables instead of
 migrating them. The drop names the current schema explicitly, so tests running in their own schema
 can't drop the real tables further along the search path. Only the `imports` history is kept.
+
+## 14. Trails reach the map as vector tiles from PostGIS
+
+At state scale the 9,737 trails are too much to send as one GeoJSON file, and a pre-built tile file
+would need rebuilding after every load. The API builds each tile on request with `ST_AsMVT`, so the
+map always matches the database. Trails appear from zoom 8, where one tile covers about 150 km;
+points of interest from zoom 10. A cold tile can take seconds on a slow disk, and browsers may cache
+tiles for an hour. For offline use (Phase 5) we may render them into a PMTiles file instead.
+
+## 15. A Protomaps basemap, cut to Himachal at zoom 14
+
+Protomaps publishes a daily OpenStreetMap basemap of the world as one PMTiles file, and its tool can
+cut out a region without downloading the rest. Himachal up to zoom 14 is 79 MB; zoom 15 nearly
+doubles that for little gain, as MapLibre enlarges zoom 14 tiles well. The file is gitignored and
+made by `himtrails-basemap`, which pins the tool's version and checks the download's SHA-256 before
+running it, because it is a program fetched from the internet.
+
+## 16. Fonts and icons are loaded from Protomaps for now
+
+The map style loads its fonts and icons from Protomaps' GitHub Pages, which is free and needs no
+setup. It means the map needs a connection for labels; Phase 5 (offline) will host them with the app.
+
+## 17. The map and the list share one set of filters
+
+Filters become both an API query for the list and a MapLibre filter on the tiles' fields, so the map
+hides the same trails as the list without loading new tiles. The list shows trails in view, sorted
+by name so named trails come first, and includes unnamed ones because the map does too (decision 12).
+
+## 18. The open trail and map position live in the URL
+
+The open trail is `?trail=<id>`, added with the browser's history so the back button closes it. The
+map position is MapLibre's `#map=zoom/lat/lon`. The app reads that hash itself before creating the
+map, because MapLibre clears it when a map is removed, which React does once on start-up in
+development.
+
+## 19. The elevation chart is plain SVG
+
+One small chart doesn't justify adding a charting library to the download. The chart is an SVG path
+with a pointer readout, about a hundred lines, and is easy to test.

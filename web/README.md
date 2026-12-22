@@ -1,6 +1,100 @@
 # Web app
 
-Not implemented yet (Phase 3). It will show a map with a trail layer, search and filters, and trail
-pages with elevation charts. OpenStreetMap attribution must always be visible on the map.
+A map of the trails of Himachal Pradesh, built with React, TypeScript and MapLibre GL JS. You can:
 
-Planned stack: React, Vite, TypeScript, MapLibre GL JS, PMTiles.
+- browse every mapped trail on a basemap, coloured by difficulty, with peaks, water sources,
+  campsites and viewpoints
+- search by name, and filter by difficulty, type, length and ascent; the map and the list of trails
+  in view always show the same trails
+- open a trail to see its length, ascent, highest point and steepest stretch, an elevation chart
+  that follows your pointer on the map, and a GPX download
+- share a link: the open trail (`?trail=`) and the map position (`#map=`) are kept in the URL, and the
+  back button works
+
+![Trail page for the Hamta Pass trek](../docs/images/trail.jpg)
+
+## Run it
+
+You need [Node.js](https://nodejs.org/) 22.12 or later, and the [API](../api/README.md) running on
+port 8000 with data loaded. Run these from the repository root; they work in PowerShell and Bash.
+
+1. Make the basemap, a 79 MB file cut from Protomaps' map of the world. This only needs doing once,
+   with the pipeline's Python environment active (see the [pipeline guide](../pipeline/README.md#basemap)):
+
+   ```
+   himtrails-basemap
+   ```
+
+2. Install and start the app:
+
+   ```
+   cd web
+   npm install
+   npm run dev
+   ```
+
+3. Open <http://localhost:5173>.
+
+In development, Vite sends requests for `/api/...` to the API at `http://127.0.0.1:8000`, so the
+browser sees a single site.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the development server with live reload |
+| `npm test` | Run the tests once |
+| `npm run typecheck` | Check types |
+| `npm run build` | Check types and build the site into `dist/` |
+| `npm run preview` | Serve `dist/` locally, with the same `/api` forwarding |
+| `npx prettier --write .` | Format the code |
+
+## Configuration
+
+Set these in the environment, or in `web/.env.local` (gitignored), when building:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `VITE_API_URL` | `/api` | Where the API is. The API accepts requests from any site. |
+| `VITE_BASEMAP_URL` | `/basemap/himachal.pmtiles` | Where the basemap file is. It must support HTTP range requests, as most static hosts do. |
+
+`npm run build` copies the basemap into `dist/` with the rest of the site.
+
+## How it works
+
+The map has three kinds of data:
+
+| Data | From | Notes |
+| --- | --- | --- |
+| Basemap | `public/basemap/himachal.pmtiles`, read with the [pmtiles](https://github.com/protomaps/PMTiles) library | Styled with Protomaps' `light` theme; fonts and icons come from Protomaps' hosted copies for now |
+| Trails and points of interest | The API's vector tiles, `/tiles/{z}/{x}/{y}.mvt` | Trails from zoom 8, points of interest from zoom 10 |
+| Search results and trail pages | `/trails` and `/trails/{id}` | The list shows the trails in view, 20 at a time |
+
+The filters become both an API query for the list and a MapLibre filter on the trail tiles, so the
+map hides the same trails as the list without loading new tiles.
+
+| File | Contents |
+| --- | --- |
+| `src/App.tsx` | Page layout and state: filters, the list, the open trail |
+| `src/components/MapView.tsx` | The map: layers, hover and click, zooming to the open trail |
+| `src/mapStyle.ts` | Map style: basemap, trail colours by difficulty, highlights |
+| `src/filters.ts` | Filters, as an API query and as a map filter |
+| `src/components/ElevationChart.tsx` | Elevation chart, drawn as SVG |
+| `src/components/` | The other parts of the side panel |
+| `src/api.ts` | API calls and error messages |
+| `src/format.ts`, `src/geometry.ts` | Number formatting and distance along a trail |
+
+## Tests
+
+```
+cd web
+npm test
+```
+
+Tests use [Vitest](https://vitest.dev/) and [Testing Library](https://testing-library.com/) and need no
+API: they replace it, and the map, with stand-ins. On Windows, the first run can take a while if antivirus
+software scans the test runner's files.
+
+## Attribution
+
+The map always shows "© OpenStreetMap" and credits Protomaps and Copernicus elevation, and the side
+panel has the full notices. Keep them visible in any change; see
+[docs/DATA_SOURCES.md](../docs/DATA_SOURCES.md).
