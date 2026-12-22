@@ -3,7 +3,7 @@
 import json
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Connection, and_, func, literal_column, or_, select, text
 
@@ -278,4 +278,74 @@ def get_trail_gpx(trail_id: int, db: Db):
         body,
         media_type="application/gpx+xml",
         headers={"Content-Disposition": f'attachment; filename="trail-{trail_id}.gpx"'},
+    )
+
+
+TRAILS_MIN_ZOOM = 8  # one tile is about 150 km wide; below this a tile would hold every trail
+POIS_MIN_ZOOM = 10
+
+# Mapbox Vector Tiles, built by PostGIS. Each trail carries the fields the map filters on, so it can
+# show the same trails as the list. Features are clipped to the tile plus a small buffer.
+TILE = text("""
+    WITH bounds AS (
+        SELECT ST_TileEnvelope(:z, :x, :y) AS tile,
+               ST_Transform(ST_TileEnvelope(:z, :x, :y), 4326) AS box
+    ),
+    trails AS (
+        SELECT w.id,
+               coalesce(w.name, (SELECT min(r.name) FROM route_ways rw
+                                 JOIN routes r ON r.id = rw.route_id
+                                 WHERE rw.way_id = w.id)) AS name,
+               w.highway, w.difficulty,
+               round(w.length_m)::int AS length_m, round(w.gain_m)::int AS gain_m,
+               ST_AsMVTGeom(ST_Transform(w.geom, 3857), bounds.tile, 4096, 64, true) AS geom
+        FROM ways w, bounds
+        WHERE :z >= :trails_min_zoom AND w.geom && bounds.box
+    ),
+    pois AS (
+        SELECT p.kind, p.name, p.tags->>'ele' AS ele,
+               ST_AsMVTGeom(ST_Transform(p.geom, 3857), bounds.tile, 4096, 64, true) AS geom
+        FROM pois p, bounds
+        WHERE :z >= :pois_min_zoom AND p.geom && bounds.box
+    )
+    SELECT (SELECT coalesce(ST_AsMVT(trails, 'trails', 4096, 'geom', 'id'), '')
+            FROM trails WHERE geom IS NOT NULL)
+        || (SELECT coalesce(ST_AsMVT(pois, 'pois', 4096, 'geom'), '')
+            FROM pois WHERE geom IS NOT NULL)
+""")
+
+
+@app.get(
+    "/tiles/{z}/{x}/{y}.mvt",
+    response_class=Response,
+    responses={200: {"content": {"application/vnd.mapbox-vector-tile": {}}}},
+)
+def get_tile(
+    z: Annotated[int, Path(ge=0, le=22)],
+    x: Annotated[int, Path(ge=0)],
+    y: Annotated[int, Path(ge=0)],
+    db: Db,
+):
+    """Map tile with a `trails` layer (from zoom 8) and a `pois` layer (from zoom 10).
+
+    Trails have `name` (their own, or a route's), `highway`, `difficulty` (1 to 4), `length_m`
+    and `gain_m`. Points of interest have `kind` (peak, water, camp_site or viewpoint), `name`
+    and `ele`.
+    """
+    if x >= 2**z or y >= 2**z:
+        raise HTTPException(404, f"No tile {z}/{x}/{y}")
+    tile = db.execute(
+        TILE,
+        {
+            "z": z,
+            "x": x,
+            "y": y,
+            "trails_min_zoom": TRAILS_MIN_ZOOM,
+            "pois_min_zoom": POIS_MIN_ZOOM,
+        },
+    ).scalar_one()
+    return Response(
+        bytes(tile),
+        media_type="application/vnd.mapbox-vector-tile",
+        headers={"Cache-Control": "public, max-age=3600"},
     )
