@@ -23,6 +23,17 @@ class RouteRef(BaseModel):
     name: str
 
 
+class Place(BaseModel):
+    osm_type: str = Field(description="node or way")
+    osm_id: int
+    kind: str = Field(description="pass, peak, camp_site, viewpoint or water")
+    name: str
+    ele_m: int | None = Field(description="Height above sea level, if mapped")
+    lon: float
+    lat: float
+    osm_url: str
+
+
 class TrailSummary(BaseModel):
     id: int = Field(description="OpenStreetMap way id")
     name: str | None = Field(description="The trail's own name; often missing, see routes")

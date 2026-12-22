@@ -40,6 +40,23 @@ def test_search_by_trail_or_route_name(client):
     assert ids(client.get("/trails", params={"q": "%%"})) == []  # wildcards are literal
 
 
+@pytest.mark.parametrize("q", ["market tibetan", "Tibetan Market trail", "tibetan-market"])
+def test_search_words_match_in_any_order(client, q):
+    assert ids(client.get("/trails", params={"q": q})) == [87018278]
+
+
+def test_search_needs_every_word(client):
+    assert ids(client.get("/trails", params={"q": "tibetan temple"})) == []
+    assert ids(client.get("/trails", params={"q": "--"})) == []  # no words at all
+
+
+def test_search_words_can_match_the_trail_and_its_route(client):
+    # "walk" is ignored; "jakhu temple" is the route's name
+    assert sorted(ids(client.get("/trails", params={"q": "walk temple jakhu"}))) == sorted(
+        ROUTE_WAYS
+    )
+
+
 def test_named_filter(client):
     named = ids(client.get("/trails", params={"named": True}))
     assert sorted(named) == sorted([87018278, 173019640, *ROUTE_WAYS])

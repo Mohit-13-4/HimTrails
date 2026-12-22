@@ -30,13 +30,14 @@ The API connects with the same `POSTGRES_*` variables or `DATABASE_URL` as the p
 | `GET /trails/{id}` | One trail with its geometry (GeoJSON), elevation profile and all OSM tags |
 | `GET /trails/{id}/gpx` | The trail as a GPX track with elevations, for GPS devices and other apps |
 | `GET /health` | Whether the database is reachable, and the date of its OpenStreetMap data |
+| `GET /places` | Named passes, peaks, campsites, viewpoints and water sources matching a search |
 | `GET /tiles/{z}/{x}/{y}.mvt` | Map tiles of trails and points of interest, for the web map |
 
 Filters for `GET /trails`, all optional:
 
 | Parameter | Meaning |
 | --- | --- |
-| `q` | Part of a trail's name or of a route it belongs to, e.g. `hampta` |
+| `q` | Words from the trail's name or a route it belongs to, in any order, e.g. `hampta pass`. Each word must match, even partly; words such as `trek` and `trail` are ignored |
 | `bbox` | Only trails crossing this box: `min_lon,min_lat,max_lon,max_lat` |
 | `min_length_km`, `max_length_km` | Length of the trail |
 | `min_gain_m`, `max_gain_m` | Total ascent |
@@ -54,6 +55,18 @@ For example, hard trails on named routes near Manali, longest first:
 
 Most trails have no name of their own (see the [data report](../docs/DATA_REPORT.md)), so `named=true`
 is a good default for search screens.
+
+### Places
+
+Many treks are known by the pass they cross, while OpenStreetMap names their trails after places
+along the way. `GET /places?q=pin+parvati+pass+trek` finds the pass, and the trails around it can then
+be listed with `bbox`.
+
+Search words work as for trails. The words `pass`, `la`, `jot`, `ghati` and `gali` also match any pass,
+`peak` any peak and `camp` any campsite, so `indrahar pass` finds Indrahar Jot. Results are passes
+first, then peaks, campsites, viewpoints and water sources; places with the same name within about a
+kilometre, such as a pass also mapped as a viewpoint, are listed once. `limit` is 5 by default, up
+to 20.
 
 ## Elevation and difficulty
 
@@ -81,7 +94,7 @@ from the loaded data, so the map always matches the database. Browsers may cache
 | Layer | From zoom | Fields |
 | --- | --- | --- |
 | `trails` | 8 | Feature id = trail id; `name` (its own, or a route's), `highway`, `difficulty` (1 easy to 4 very hard), `length_m`, `gain_m` |
-| `pois` | 10 | `kind` (`peak`, `water`, `camp_site` or `viewpoint`), `name`, `ele` |
+| `pois` | 10 | `kind` (`pass`, `peak`, `water`, `camp_site` or `viewpoint`), `name`, `ele` |
 
 The trail fields are the ones the list filters use, so the web app can hide the same trails on the map.
 

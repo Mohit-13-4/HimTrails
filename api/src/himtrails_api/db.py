@@ -66,6 +66,17 @@ route_ways = Table(
     Column("way_id", BigInteger),
 )
 
+pois = Table(
+    "pois",
+    metadata,
+    Column("osm_type", Text, primary_key=True),
+    Column("osm_id", BigInteger, primary_key=True),
+    Column("kind", Text),
+    Column("name", Text),
+    Column("tags", JSONB),
+    Column("geom", Geometry("POINT", 4326)),
+)
+
 imports = Table(
     "imports",
     metadata,
@@ -90,9 +101,16 @@ def database_url() -> URL:
     )
 
 
+# PostgreSQL compiles queries it expects to be expensive (JIT). The API's queries take milliseconds,
+# and compiling one took 300 ms, so it is turned off.
+CONNECT_OPTIONS = "-c jit=off"
+
+
 @cache
 def engine() -> Engine:
-    return create_engine(database_url(), pool_pre_ping=True)
+    return create_engine(
+        database_url(), pool_pre_ping=True, connect_args={"options": CONNECT_OPTIONS}
+    )
 
 
 def get_connection() -> Iterator[Connection]:

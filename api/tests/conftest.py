@@ -13,13 +13,29 @@ from himtrails_pipeline.graph import split_ways
 from himtrails_pipeline.osm import Route
 from sqlalchemy import create_engine
 
-from himtrails_api.db import database_url, get_connection
+from himtrails_api.db import CONNECT_OPTIONS, database_url, get_connection
 from himtrails_api.main import app
 
 SAMPLE = Path(__file__).parents[2] / "data" / "sample" / "jakhu.json"
 
 ROUTE_WAYS = (484816192, 87009827)  # two unnamed footways
 NO_ELEVATION = 87009821  # a flight of steps loaded without elevation
+
+# Made-up places, added to the sample's peaks, viewpoints and water taps
+PLACES = [
+    osm.Poi("node", 1, "pass", (77.19, 31.105), {"mountain_pass": "yes", "name": "Jakhu Jot"}),
+    # The same pass, also mapped as a viewpoint
+    osm.Poi(
+        "node", 2, "viewpoint", (77.1901, 31.1051), {"tourism": "viewpoint", "name": "Jakhu Jot"}
+    ),
+    # Two campsites with the same name, far apart
+    osm.Poi(
+        "node", 3, "camp_site", (77.3, 31.3), {"tourism": "camp_site", "name": "Shepherd camp"}
+    ),
+    osm.Poi(
+        "node", 4, "camp_site", (77.4, 31.4), {"tourism": "camp_site", "name": "Shepherd Camp"}
+    ),
+]
 
 
 class FakeDem:
@@ -50,7 +66,8 @@ def schema():
             ways = {w.id: w for w in data.ways}
             lines = {i: tuple(data.nodes[n] for n in ways[i].node_ids) for i in ROUTE_WAYS}
             route = Route(5, {"name": "Jakhu Temple Walk"}, lines, complete=True)
-            data = osm.OsmData(data.timestamp, data.nodes, data.ways, data.pois, [route])
+            pois = data.pois + PLACES
+            data = osm.OsmData(data.timestamp, data.nodes, data.ways, pois, [route])
             pipeline_db.load(conn, "jakhu", data, split_ways(data.ways, data.nodes), profiles)
             yield name
         finally:
@@ -60,7 +77,8 @@ def schema():
 @pytest.fixture(scope="session")
 def client(schema):
     engine = create_engine(
-        database_url(), connect_args={"options": f"-c search_path={schema},public"}
+        database_url(),
+        connect_args={"options": f"{CONNECT_OPTIONS} -c search_path={schema},public"},
     )
 
     def connection():

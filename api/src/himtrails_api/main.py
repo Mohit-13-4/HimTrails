@@ -1,17 +1,20 @@
 """HimTrails API. Run with: uvicorn himtrails_api.main:app --reload"""
 
 import json
+import re
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import Connection, and_, func, literal_column, or_, select, text
+from sqlalchemy import Connection, and_, case, false, func, literal_column, or_, select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 
-from himtrails_api import gpx
-from himtrails_api.db import get_connection, imports, route_ways, routes, ways
+from himtrails_api import gpx, search
+from himtrails_api.db import get_connection, imports, pois, route_ways, routes, ways
 from himtrails_api.schemas import (
     DIFFICULTY_LEVELS,
     Difficulty,
+    Place,
     RouteRef,
     TrailDetail,
     TrailPage,
@@ -102,10 +105,6 @@ def parse_bbox(value: str | None) -> tuple[float, float, float, float] | None:
     return min_lon, min_lat, max_lon, max_lat
 
 
-def escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 SORTS = {
     "name": [ways.c.name.asc().nulls_last()],
     "length": [ways.c.length_m.asc()],
@@ -137,7 +136,13 @@ def health(db: Db):
 def list_trails(
     db: Db,
     q: Annotated[
-        str | None, Query(min_length=2, description="Part of a trail or route name")
+        str | None,
+        Query(
+            min_length=2,
+            description="Words from the trail's or a route's name, in any order. Words such as"
+            " trek and trail are ignored.",
+            examples=["hampta pass"],
+        ),
     ] = None,
     bbox: Annotated[
         str | None,
@@ -157,24 +162,27 @@ def list_trails(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """Search and filter trails. Each trail is one OpenStreetMap way."""
-    on_named_route = (
-        select(route_ways.c.way_id)
-        .join(routes, routes.c.id == route_ways.c.route_id)
-        .where(route_ways.c.way_id == ways.c.id)
-    )
+    # Trails on a route, as a list worked out once rather than a lookup for each trail: PostgreSQL
+    # expects the lookup to be slow and spends longer preparing it than running it.
+    on_route = select(route_ways.c.way_id).join(routes, routes.c.id == route_ways.c.route_id)
     # Filter on the same whole metres the API returns, so a trail shown with a gain of 150 m
     # matches min_gain_m=150.
     length = func.round(ways.c.length_m)
     gain = func.round(ways.c.gain_m)
     conditions = []
     if q:
-        pattern = f"%{escape_like(q)}%"
-        conditions.append(
-            or_(
-                ways.c.name.ilike(pattern, escape="\\"),
-                on_named_route.where(routes.c.name.ilike(pattern, escape="\\")).exists(),
+        # Every word must appear in the trail's name or in the name of a route it is part of.
+        words = search.words(q)
+        if not words:
+            conditions.append(false())
+        for word in words:
+            pattern = search.like_pattern(word)
+            conditions.append(
+                or_(
+                    ways.c.name.ilike(pattern, escape="\\"),
+                    ways.c.id.in_(on_route.where(routes.c.name.ilike(pattern, escape="\\"))),
+                )
             )
-        )
     if box := parse_bbox(bbox):
         conditions.append(ways.c.geom.intersects(func.ST_MakeEnvelope(*box, 4326)))
     if min_length_km is not None:
@@ -191,7 +199,7 @@ def list_trails(
     if highway:
         conditions.append(ways.c.highway.in_(highway))
     if named is not None:
-        has_name = or_(ways.c.name.isnot(None), on_named_route.exists())
+        has_name = or_(ways.c.name.isnot(None), ways.c.id.in_(on_route))
         conditions.append(has_name if named else ~has_name)
 
     where = and_(True, *conditions)
@@ -205,6 +213,99 @@ def list_trails(
     ).all()
     items = [TrailSummary(**summary_fields(row)) for row in rows]
     return TrailPage(total=total, limit=limit, offset=offset, items=items)
+
+
+# The order places are listed in, when several match
+PLACE_KINDS = ["pass", "peak", "camp_site", "viewpoint", "water"]
+NEARBY_DEGREES = 0.01  # about a kilometre: places with the same name closer than this are one
+
+
+def elevation(value: str | None) -> int | None:
+    """OpenStreetMap's ele tag in whole metres, if it is a plain number of metres."""
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*m?\s*", value or "")
+    return round(float(match[1])) if match else None
+
+
+@app.get("/places", response_model=list[Place])
+def search_places(
+    db: Db,
+    q: Annotated[
+        str,
+        Query(
+            min_length=2,
+            description="Words from the place's name, in any order. Words such as pass, la, jot,"
+            " peak or camp also match the kind of place.",
+            examples=["pin parvati pass"],
+        ),
+    ],
+    limit: Annotated[int, Query(ge=1, le=20)] = 5,
+):
+    """Named passes, peaks, campsites, viewpoints and water sources, passes and peaks first.
+
+    Many treks are known by the pass they cross, while OpenStreetMap names their trails after
+    places along the way. Finding the pass shows where to look.
+    """
+    words = search.words(q)
+    if not words:
+        return []
+    conditions = [pois.c.name.isnot(None)]
+    for word in words:
+        match = pois.c.name.ilike(search.like_pattern(word), escape="\\")
+        if kind := search.KIND_WORDS.get(word):
+            match = or_(match, pois.c.kind == kind)
+        conditions.append(match)
+
+    rank = case(
+        {kind: i for i, kind in enumerate(PLACE_KINDS)}, value=pois.c.kind, else_=len(PLACE_KINDS)
+    )
+    matches = (
+        select(
+            pois.c.osm_type,
+            pois.c.osm_id,
+            pois.c.kind,
+            pois.c.name,
+            pois.c.tags["ele"].astext.label("ele"),
+            func.ST_X(pois.c.geom).label("lon"),
+            func.ST_Y(pois.c.geom).label("lat"),
+            rank.label("rank"),
+            # Groups places with the same name near each other, such as a pass also mapped as a
+            # viewpoint, or a peak mapped twice.
+            func.ST_ClusterDBSCAN(pois.c.geom, NEARBY_DEGREES, 1)
+            .over(partition_by=func.lower(pois.c.name))
+            .label("cluster"),
+        )
+        .where(*conditions)
+        .subquery()
+    )
+    name = func.lower(matches.c.name)
+    one_per_place = (
+        select(matches)
+        .ext(distinct_on(name, matches.c.cluster))
+        .order_by(name, matches.c.cluster, matches.c.rank, matches.c.osm_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(one_per_place)
+        .order_by(
+            one_per_place.c.rank,
+            func.length(one_per_place.c.name),  # shorter names match more closely
+            one_per_place.c.name,
+        )
+        .limit(limit)
+    ).all()
+    return [
+        Place(
+            osm_type=row.osm_type,
+            osm_id=row.osm_id,
+            kind=row.kind,
+            name=row.name,
+            ele_m=elevation(row.ele),
+            lon=round(row.lon, 5),
+            lat=round(row.lat, 5),
+            osm_url=f"https://www.openstreetmap.org/{row.osm_type}/{row.osm_id}",
+        )
+        for row in rows
+    ]
 
 
 def find_trail(db: Connection, trail_id: int, *columns):
@@ -329,8 +430,8 @@ def get_tile(
     """Map tile with a `trails` layer (from zoom 8) and a `pois` layer (from zoom 10).
 
     Trails have `name` (their own, or a route's), `highway`, `difficulty` (1 to 4), `length_m`
-    and `gain_m`. Points of interest have `kind` (peak, water, camp_site or viewpoint), `name`
-    and `ele`.
+    and `gain_m`. Points of interest have `kind` (pass, peak, water, camp_site or viewpoint),
+    `name` and `ele`.
     """
     if x >= 2**z or y >= 2**z:
         raise HTTPException(404, f"No tile {z}/{x}/{y}")
