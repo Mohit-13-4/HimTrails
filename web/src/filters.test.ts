@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_FILTERS, type Filters, isDefault, mapFilter, trailsQuery } from "./filters";
+import {
+  DEFAULT_FILTERS,
+  type Filters,
+  isDefault,
+  mapFilter,
+  searchText,
+  trailsQuery,
+} from "./filters";
 
 const ALL: Filters = {
   q: " hampta ",
@@ -34,6 +41,13 @@ describe("trailsQuery", () => {
 
   it("leaves out searches too short for the API", () => {
     expect(trailsQuery({ ...DEFAULT_FILTERS, q: "h" }, null)).toBe("limit=20");
+  });
+});
+
+describe("searchText", () => {
+  it("trims the search, and ignores one too short for the API", () => {
+    expect(searchText({ ...DEFAULT_FILTERS, q: "  pin parvati " })).toBe("pin parvati");
+    expect(searchText({ ...DEFAULT_FILTERS, q: " p " })).toBe("");
   });
 });
 

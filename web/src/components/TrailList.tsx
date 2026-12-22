@@ -6,6 +6,10 @@ interface Props {
   items: TrailSummary[];
   /** null until the first answer arrives */
   total: number | null;
+  /** Whether these trails match a search across the state, rather than being the ones in view */
+  searching: boolean;
+  /** Whether places matching the search are listed above */
+  hasPlaces: boolean;
   loading: boolean;
   error: string | null;
   onSelect: (id: number) => void;
@@ -15,9 +19,19 @@ interface Props {
 
 const count = new Intl.NumberFormat("en-IN");
 
+function emptyMessage(searching: boolean, hasPlaces: boolean): string {
+  if (!searching) return "No trails here match. Try moving the map or clearing filters.";
+  // OpenStreetMap often names trails after places along them rather than after the trek.
+  return hasPlaces
+    ? "No trails are named like this. Pick a place above to see the trails around it."
+    : "No trails or places match. Check the spelling, or try fewer words.";
+}
+
 export function TrailList({
   items,
   total,
+  searching,
+  hasPlaces,
   loading,
   error,
   onSelect,
@@ -31,8 +45,8 @@ export function TrailList({
         {total === null || (loading && !items.length)
           ? "Looking for trails…"
           : total === 0
-            ? "No trails here match. Try moving the map or clearing filters."
-            : `${count.format(total)} ${total === 1 ? "trail" : "trails"} in this area`}
+            ? emptyMessage(searching, hasPlaces)
+            : `${count.format(total)} ${total === 1 ? "trail" : "trails"} ${searching ? "match" : "in this area"}`}
       </p>
       <ul className="trail-list">
         {items.map((trail) => (

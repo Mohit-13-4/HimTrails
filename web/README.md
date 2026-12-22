@@ -2,10 +2,11 @@
 
 A map of the trails of Himachal Pradesh, built with React, TypeScript and MapLibre GL JS. You can:
 
-- browse every mapped trail on a basemap, coloured by difficulty, with peaks, water sources,
-  campsites and viewpoints
-- search by name, and filter by difficulty, type, length and ascent; the map and the list of trails
-  in view always show the same trails
+- browse every mapped trail on a basemap, coloured by difficulty, with peaks, passes, water
+  sources, campsites and viewpoints
+- search the whole state for trails and places; pick a pass, peak or campsite to see the trails
+  around it, which helps when a trek's trails are named after other places
+- filter by difficulty, type, length and ascent; the map and the list always apply the same filters
 - open a trail to see its length, ascent, highest point and steepest stretch, an elevation chart
   that follows your pointer on the map, and a GPX download
 - share a link: the open trail (`?trail=`) and the map position (`#map=`) are kept in the URL, and the
@@ -66,7 +67,7 @@ The map has three kinds of data:
 | --- | --- | --- |
 | Basemap | `public/basemap/himachal.pmtiles`, read with the [pmtiles](https://github.com/protomaps/PMTiles) library | Styled with Protomaps' `light` theme; fonts and icons come from Protomaps' hosted copies for now |
 | Trails and points of interest | The API's vector tiles, `/tiles/{z}/{x}/{y}.mvt` | Trails from zoom 8, points of interest from zoom 10 |
-| Search results and trail pages | `/trails` and `/trails/{id}` | The list shows the trails in view, 20 at a time |
+| The list, places and trail pages | `/trails`, `/places` and `/trails/{id}` | The list shows the trails in view, or with a search, matching trails anywhere; 20 at a time |
 
 The filters become both an API query for the list and a MapLibre filter on the trail tiles, so the
 map hides the same trails as the list without loading new tiles.
@@ -78,6 +79,7 @@ map hides the same trails as the list without loading new tiles.
 | `src/mapStyle.ts` | Map style: basemap, trail colours by difficulty, highlights |
 | `src/filters.ts` | Filters, as an API query and as a map filter |
 | `src/components/ElevationChart.tsx` | Elevation chart, drawn as SVG |
+| `src/components/PlaceList.tsx` | Places matching the search |
 | `src/components/` | The other parts of the side panel |
 | `src/api.ts` | API calls and error messages |
 | `src/format.ts`, `src/geometry.ts` | Number formatting and distance along a trail |

@@ -45,6 +45,8 @@ const POI_COLORS: ExpressionSpecification = [
   "#2e7d32",
   "viewpoint",
   "#8e24aa",
+  "pass",
+  "#455a64",
   "#757575",
 ];
 
@@ -127,7 +129,7 @@ export function buildStyle(options: {
       layout: {
         "text-field": [
           "case",
-          ["all", ["==", ["get", "kind"], "peak"], ["has", "ele"]],
+          ["all", ["in", ["get", "kind"], ["literal", ["peak", "pass"]]], ["has", "ele"]],
           ["concat", ["get", "name"], "\n", ["get", "ele"], " m"],
           ["get", "name"],
         ],
@@ -153,6 +155,17 @@ export function buildStyle(options: {
         "text-size": 12,
       },
       paint: { "text-color": "#263238", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+    },
+    {
+      id: "ht-place",
+      type: "circle",
+      source: "place",
+      paint: {
+        "circle-color": "rgba(0, 0, 0, 0)",
+        "circle-radius": 12,
+        "circle-stroke-color": "#ff6d00",
+        "circle-stroke-width": 3,
+      },
     },
     {
       id: "ht-hover-point",
@@ -192,6 +205,7 @@ export function buildStyle(options: {
       },
       selected: { type: "geojson", data: EMPTY },
       "hover-point": { type: "geojson", data: EMPTY },
+      place: { type: "geojson", data: EMPTY },
     },
     layers: [...basemap.slice(0, split), ...trailLines, ...basemap.slice(split), ...labels],
   };

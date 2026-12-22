@@ -32,6 +32,14 @@ export const SAC_SCALE_LABELS: Record<string, string> = {
 
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 
+export const PLACE_KIND_LABELS: Record<string, string> = {
+  pass: "Pass",
+  peak: "Peak",
+  camp_site: "Campsite",
+  viewpoint: "Viewpoint",
+  water: "Water",
+};
+
 export function formatDistance(metres: number): string {
   if (metres < 1000) return `${number.format(metres)} m`;
   const km = metres / 1000;

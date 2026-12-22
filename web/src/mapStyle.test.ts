@@ -33,6 +33,12 @@ describe("buildStyle", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("only uses sources it defines", () => {
+    for (const layer of style.layers) {
+      if ("source" in layer) expect(style.sources).toHaveProperty([layer.source]);
+    }
+  });
+
   it("draws trails under the basemap's place names", () => {
     const firstBasemapLabel = style.layers.findIndex(
       (layer) => layer.type === "symbol" && "source" in layer && layer.source === "protomaps",

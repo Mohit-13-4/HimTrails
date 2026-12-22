@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ApiError, fetchTrail, fetchTrails, isAbort } from "./api";
+import { ApiError, fetchPlaces, fetchTrail, fetchTrails, isAbort } from "./api";
 import { Credits } from "./components/Credits";
 import { MapView } from "./components/MapView";
+import { PlaceList } from "./components/PlaceList";
 import { SearchFilters } from "./components/SearchFilters";
 import { TrailDetails } from "./components/TrailDetails";
 import { TrailList } from "./components/TrailList";
-import { DEFAULT_FILTERS, type Filters } from "./filters";
+import { DEFAULT_FILTERS, type Filters, searchText } from "./filters";
 import { pointAtDistance } from "./geometry";
-import type { Bbox, TrailDetail, TrailSummary } from "./types";
+import type { Bbox, Place, TrailDetail, TrailSummary } from "./types";
 import { useSelectedTrail } from "./useSelectedTrail";
 
 /** Wait this long after the last change to the map or filters before asking the API. */
@@ -23,25 +24,34 @@ export function App() {
   const [bbox, setBbox] = useState<Bbox | null>(null);
   const [items, setItems] = useState<TrailSummary[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  /** Whether the list holds search results, rather than the trails in view */
+  const [listIsSearch, setListIsSearch] = useState(false);
   const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [place, setPlace] = useState<Place | null>(null);
 
   const [selectedId, select] = useSelectedTrail();
   const [selected, setSelected] = useState<TrailDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [hoverDistance, setHoverDistance] = useState<number | null>(null);
 
-  // The list: trails in view that match the filters
+  // A search covers the whole state. Without one, the list shows the trails in view.
+  const query = searchText(filters);
+  const listBbox = query ? null : bbox;
+
+  // The list: trails that match the filters
   useEffect(() => {
-    if (!bbox) return;
+    if (!query && !listBbox) return; // wait for the map to report its view
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
-      fetchTrails(filters, bbox, 0, controller.signal)
+      fetchTrails(filters, listBbox, 0, controller.signal)
         .then((page) => {
           setItems(page.items);
           setTotal(page.total);
+          setListIsSearch(Boolean(query));
           setListError(null);
         })
         .catch((error) => isAbort(error) || setListError(message(error)))
@@ -51,18 +61,50 @@ export function App() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [filters, bbox]);
+  }, [filters, query, listBbox]);
+
+  // Places matching the search, as many treks are known by a pass or peak on the way
+  useEffect(() => {
+    if (!query) {
+      setPlaces([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchPlaces(query, controller.signal)
+        .then(setPlaces)
+        .catch((error) => isAbort(error) || setPlaces([]));
+    }, DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const changeFilters = useCallback(
+    (next: Filters) => {
+      if (next.q !== filters.q) setPlace(null);
+      setFilters(next);
+    },
+    [filters.q],
+  );
+
+  // Show the place on the map, and list the trails around it instead of the search results.
+  const choosePlace = useCallback((chosen: Place) => {
+    setPlace(chosen);
+    setFilters((current) => ({ ...current, q: "" }));
+  }, []);
 
   const loadMore = useCallback(() => {
     setLoading(true);
-    fetchTrails(filters, bbox, items.length)
+    fetchTrails(filters, listBbox, items.length)
       .then((page) => {
         setItems((current) => [...current, ...page.items]);
         setTotal(page.total);
       })
       .catch((error) => setListError(message(error)))
       .finally(() => setLoading(false));
-  }, [filters, bbox, items.length]);
+  }, [filters, listBbox, items.length]);
 
   // The selected trail's details
   useEffect(() => {
@@ -118,10 +160,13 @@ export function App() {
             )
           ) : (
             <>
-              <SearchFilters filters={filters} onChange={setFilters} />
+              <SearchFilters filters={filters} onChange={changeFilters} />
+              {query && <PlaceList places={places} onChoose={choosePlace} />}
               <TrailList
                 items={items}
                 total={total}
+                searching={listIsSearch}
+                hasPlaces={places.length > 0}
                 loading={loading}
                 error={listError}
                 onSelect={select}
@@ -138,6 +183,7 @@ export function App() {
         selected={showDetails ? selected : null}
         highlightedId={highlightedId}
         hoverPoint={hoverPoint}
+        place={place}
         onMove={setBbox}
         onSelect={select}
       />

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import type { MapViewProps } from "./components/MapView";
-import { detail, fakeApi, HAMTA, UNNAMED } from "./test/fixtures";
+import { detail, fakeApi, HAMTA, PIN_PARVATI, UNNAMED } from "./test/fixtures";
 
 // The real map needs WebGL. This stand-in reports the view once, and shows what it was given.
 vi.mock("./components/MapView", async () => {
@@ -17,6 +17,7 @@ vi.mock("./components/MapView", async () => {
           <span data-testid="map-selected">{props.selected?.id ?? "none"}</span>
           <span data-testid="map-hover">{props.hoverPoint?.join(",") ?? "none"}</span>
           <span data-testid="map-filter">{JSON.stringify(props.filters.difficulty)}</span>
+          <span data-testid="map-place">{props.place?.name ?? "none"}</span>
           <button onClick={() => props.onSelect(UNNAMED.id)}>Click trail on map</button>
         </div>
       );
@@ -25,10 +26,12 @@ vi.mock("./components/MapView", async () => {
 });
 
 const PAGE = { total: 2, limit: 20, offset: 0, items: [HAMTA, UNNAMED] };
+const NO_TRAILS = { total: 0, limit: 20, offset: 0, items: [] };
 
 function start(routes: Record<string, unknown> = {}) {
   const api = fakeApi({
     "/api/trails": PAGE,
+    "/api/places": [],
     [`/api/trails/${HAMTA.id}`]: detail(HAMTA),
     [`/api/trails/${UNNAMED.id}`]: detail(UNNAMED, { profile: null }),
     ...routes,
@@ -61,6 +64,34 @@ describe("App", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
     await waitFor(() => expect(api.calls.at(-1)).not.toContain("difficulty"));
+  });
+
+  it("searches the whole state, not only the map view", async () => {
+    const api = start();
+    await screen.findByText("2 trails in this area");
+    await userEvent.type(screen.getByRole("searchbox"), "hamta pass trek");
+    expect(await screen.findByText("2 trails match")).toBeInTheDocument();
+    expect(api.calls).toContain("/api/trails?q=hamta+pass+trek&limit=20");
+    expect(api.calls).toContain("/api/places?q=hamta+pass+trek&limit=5");
+  });
+
+  it("suggests places, and shows the trails around the one chosen", async () => {
+    const api = start({ "/api/trails": NO_TRAILS, "/api/places": [PIN_PARVATI] });
+    await userEvent.type(screen.getByRole("searchbox"), "pin parvati pass trek");
+    const places = await screen.findByRole("region", { name: "Places" });
+    expect(within(places).getByText("Pass")).toBeInTheDocument();
+    expect(within(places).getByText("5,319 m")).toBeInTheDocument();
+    expect(screen.getByText(/No trails are named like this/)).toBeInTheDocument();
+
+    await userEvent.click(within(places).getByText("Pin Parvati Pass"));
+    expect(screen.getByTestId("map-place")).toHaveTextContent("Pin Parvati Pass");
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.queryByRole("region", { name: "Places" })).not.toBeInTheDocument();
+    await waitFor(() => expect(api.calls.at(-1)).toMatch(/^\/api\/trails\?bbox=/));
+
+    // A new search forgets the place.
+    await userEvent.type(screen.getByRole("searchbox"), "kunzum");
+    expect(screen.getByTestId("map-place")).toHaveTextContent("none");
   });
 
   it("opens a trail from the list and goes back", async () => {

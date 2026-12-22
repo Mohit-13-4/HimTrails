@@ -1,4 +1,4 @@
-import type { TrailDetail, TrailSummary } from "../types";
+import type { Place, TrailDetail, TrailSummary } from "../types";
 
 export const HAMTA: TrailSummary = {
   id: 63521811,
@@ -24,6 +24,17 @@ export const UNNAMED: TrailSummary = {
   difficulty: null,
   routes: [],
   bbox: [77.1, 32.1, 77.11, 32.11],
+};
+
+export const PIN_PARVATI: Place = {
+  osm_type: "node",
+  osm_id: 5522512858,
+  kind: "pass",
+  name: "Pin Parvati Pass",
+  ele_m: 5319,
+  lon: 77.84442,
+  lat: 31.83548,
+  osm_url: "https://www.openstreetmap.org/node/5522512858",
 };
 
 export function detail(summary: TrailSummary, changes: Partial<TrailDetail> = {}): TrailDetail {

@@ -12,8 +12,9 @@ Himachal Pradesh, India. No paywalled features, and only openly licensed data.
 ## What you can do
 
 - Browse every trail mapped in OpenStreetMap across Himachal Pradesh, coloured by difficulty, with
-  peaks, water sources, campsites and viewpoints
-- Search by name and filter by difficulty, type, length and ascent
+  peaks, passes, water sources, campsites and viewpoints
+- Search for a trail, or for a pass, peak or campsite to see the trails around it
+- Filter by difficulty, type, length and ascent
 - Open a trail for its length, ascent, highest point and steepest stretch, an elevation chart and a
   GPX file for your GPS or phone
 - Share a link to a trail or a map view

@@ -19,7 +19,7 @@ import { type Filters, mapFilter } from "../filters";
 import { contains, inset } from "../geometry";
 import { HASH_NAME, initialView } from "../mapHash";
 import { buildStyle, TRAIL_LAYERS } from "../mapStyle";
-import type { Bbox, LngLat, TrailDetail } from "../types";
+import type { Bbox, LngLat, Place, TrailDetail } from "../types";
 
 let setUp = false;
 function setUpMapLibre() {
@@ -40,6 +40,8 @@ export interface MapViewProps {
   highlightedId: number | null;
   /** Position to mark, e.g. while the pointer is over the elevation chart */
   hoverPoint: LngLat | null;
+  /** Place chosen from the search, to show and mark */
+  place: Place | null;
   onMove: (bbox: Bbox) => void;
   onSelect: (id: number) => void;
 }
@@ -54,6 +56,7 @@ export function MapView({
   selected,
   highlightedId,
   hoverPoint,
+  place,
   onMove,
   onSelect,
 }: MapViewProps) {
@@ -162,6 +165,17 @@ export function MapView({
       .getSource<GeoJSONSource>("hover-point")
       ?.setData(hoverPoint ? { type: "Point", coordinates: hoverPoint } : EMPTY);
   }, [hoverPoint, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const point: LngLat | null = place && [place.lon, place.lat];
+    map
+      .getSource<GeoJSONSource>("place")
+      ?.setData(point ? { type: "Point", coordinates: point } : EMPTY);
+    // Close enough to see the trails around it
+    if (point) map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13) });
+  }, [place, ready]);
 
   useEffect(() => {
     const map = mapRef.current;

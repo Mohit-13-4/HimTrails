@@ -1,6 +1,6 @@
 import { absoluteUrl, API_URL } from "./config";
 import { type Filters, trailsQuery } from "./filters";
-import type { Bbox, TrailDetail, TrailPage } from "./types";
+import type { Bbox, Place, TrailDetail, TrailPage } from "./types";
 
 export class ApiError extends Error {}
 
@@ -24,6 +24,11 @@ export function fetchTrails(
   signal?: AbortSignal,
 ): Promise<TrailPage> {
   return getJson<TrailPage>(`/trails?${trailsQuery(filters, bbox, offset)}`, signal);
+}
+
+/** Places whose name matches the search, best first. */
+export function fetchPlaces(q: string, signal?: AbortSignal): Promise<Place[]> {
+  return getJson<Place[]>(`/places?${new URLSearchParams({ q, limit: "5" })}`, signal);
 }
 
 export function fetchTrail(id: number, signal?: AbortSignal): Promise<TrailDetail> {

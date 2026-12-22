@@ -46,8 +46,8 @@ export function SearchFilters({ filters, onChange }: Props) {
       <input
         type="search"
         className="search"
-        placeholder="Search trails and routes, e.g. Hampta"
-        aria-label="Search trails and routes"
+        placeholder="Search trails and places, e.g. Hampta"
+        aria-label="Search trails and places"
         value={filters.q}
         onChange={(event) => set({ q: event.target.value })}
       />

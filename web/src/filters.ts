@@ -30,11 +30,17 @@ export const DEFAULT_FILTERS: Filters = {
   sort: "name",
 };
 
+/** The search, or "" if it is too short to look for: the API needs at least two characters. */
+export function searchText(filters: Filters): string {
+  const q = filters.q.trim();
+  return q.length >= 2 ? q : "";
+}
+
 /** Query string for GET /trails. */
 export function trailsQuery(filters: Filters, bbox: Bbox | null, offset = 0, limit = 20): string {
   const params = new URLSearchParams();
-  const q = filters.q.trim();
-  if (q.length >= 2) params.set("q", q);
+  const q = searchText(filters);
+  if (q) params.set("q", q);
   if (bbox) params.set("bbox", bbox.map((value) => value.toFixed(5)).join(","));
   for (const level of filters.difficulty) params.append("difficulty", level);
   for (const type of filters.highway) params.append("highway", type);

@@ -12,6 +12,18 @@ export interface RouteRef {
   name: string;
 }
 
+/** A named pass, peak, campsite, viewpoint or water source, from GET /places */
+export interface Place {
+  osm_type: string;
+  osm_id: number;
+  kind: string;
+  name: string;
+  ele_m: number | null;
+  lon: number;
+  lat: number;
+  osm_url: string;
+}
+
 export interface TrailSummary {
   id: number;
   name: string | null;
