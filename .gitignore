@@ -30,6 +30,9 @@ venv/
 .coverage
 .coverage.*
 htmlcov/
+# Profiler output (python -m cProfile -o ...)
+*.prof
+*.out
 .ipynb_checkpoints/
 
 # Node / Vite
