@@ -14,15 +14,19 @@ Himachal Pradesh, India. No paywalled features, and only openly licensed data.
 - Browse every trail mapped in OpenStreetMap across Himachal Pradesh, coloured by difficulty, with
   peaks, passes, water sources, campsites and viewpoints
 - Search for a trail, or for a pass, peak or campsite to see the trails around it
+- Click a peak, pass or other place to see what it is, with a short description from Wikipedia when
+  there is an article about it
 - Filter by difficulty, type, length and ascent
 - Open a trail for its length, ascent, highest point and steepest stretch, an elevation chart and a
   GPX file for your GPS or phone
-- Share a link to a trail or a map view
+- Share a link to a trail, a place or a map view
 
 <p>
   <img src="docs/images/trail.jpg" alt="Trail page for the Hamta Pass trek, with its elevation chart" width="66%">
   <img src="docs/images/phone.jpg" alt="The same trail page on a phone" width="30%">
 </p>
+
+![Chansal peak opened from the map, with its description from Wikipedia](docs/images/place.jpg)
 
 ## How it works
 
@@ -30,6 +34,7 @@ Himachal Pradesh, India. No paywalled features, and only openly licensed data.
 flowchart LR
     OSM[OpenStreetMap] --> P[Pipeline<br/>Python]
     DEM[Elevation model] --> P
+    WIKI[Wikipedia] --> P
     P --> DB[(PostgreSQL<br/>+ PostGIS)]
     DB --> API[API<br/>FastAPI]
     API --> WEB[Web app<br/>React + MapLibre]
@@ -85,8 +90,8 @@ later, delete the data and start again.
 
 With the database running, Python 3.11+ and Node.js 22.12+ installed:
 
-1. Follow the [pipeline guide](pipeline/README.md) to load the trails of Himachal Pradesh and make
-   the basemap. The [data report](docs/DATA_REPORT.md) shows what you get.
+1. Follow the [pipeline guide](pipeline/README.md) to load the trails of Himachal Pradesh, fetch the
+   place descriptions and make the basemap. The [data report](docs/DATA_REPORT.md) shows what you get.
 2. Follow the [API guide](api/README.md) to serve them, with interactive docs at `/docs`.
 3. Follow the [web app guide](web/README.md) to start the map at <http://localhost:5173>.
 
@@ -106,7 +111,8 @@ With the database running, Python 3.11+ and Node.js 22.12+ installed:
 
 The code is released under the [MIT License](LICENSE). Data keeps its own licence: trail data
 comes from © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors under the ODbL,
-the basemap is from [Protomaps](https://protomaps.com/), and elevation is produced using Copernicus
+the basemap is from [Protomaps](https://protomaps.com/), place descriptions are excerpts from
+[Wikipedia](https://en.wikipedia.org/) under CC BY-SA 4.0, and elevation is produced using Copernicus
 WorldDEM-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under
 COPERNICUS by the European Union and ESA; all rights reserved).
 See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).

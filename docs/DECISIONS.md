@@ -139,3 +139,18 @@ overestimated a three-word search, which then spent 334 ms compiling and a few r
 request. The API's queries are all short, so its connections turn JIT off; the busiest zoom 8 map
 tile also went from about 110 ms to 70 ms. Route lookups in `/trails` are written as `id IN (...)`, which
 PostgreSQL estimates correctly, so they would stay fast even with JIT on.
+
+## 22. Place descriptions come from Wikipedia, fetched ahead of time
+
+People want to know what a peak or pass is when they click it. Travel and trekking sites aren't openly
+licensed, so descriptions come from Wikipedia, and places without an article show none.
+
+- **Fetched by the pipeline, not on each click.** Clicks stay fast, the app doesn't depend on Wikipedia
+  being up, a run sends only a few requests, and descriptions can work offline later. The cost is that
+  edits to Wikipedia appear only after running `himtrails-descriptions --refresh`.
+- **Matched by type and distance as well as name.** Names alone gave wrong matches: "Chamba Jot", a pass,
+  took the article about Chamba town. A wrong description is worse than none, so the rules are strict,
+  and an article about a town or village is never used.
+- **A peak and a pass with the same name can share an article,** if within 3 km. The article's title is
+  always shown, so it is clear what the text is about.
+- **Kept in a table of their own,** which reloading the trails doesn't clear.

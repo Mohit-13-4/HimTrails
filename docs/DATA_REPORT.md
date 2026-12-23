@@ -105,6 +105,25 @@ important trekking areas, though much of their land is high and uninhabited.
 - **Access:** 64 ways have an `access` tag. No tag does not mean a trail is open: permits and seasonal
   closures are mostly not recorded.
 
+### Few places have a description
+
+| Kind | Named | Described |
+| --- | ---: | ---: |
+| Peaks | 531 | 24 |
+| Passes | 274 | 16 |
+| Viewpoints | 77 | 4 |
+| Campsites | 330 | 0 |
+| Water sources | 89 | 0 |
+
+The 44 descriptions, fetched on 23 December 2026, come from 33 English Wikipedia articles, so several
+places share one. Three of the articles are a single line, such as "Mulkila is a mountain in India."
+
+- **Most places have no article.** The area has 142 articles about mountains, passes, lakes and springs,
+  and some of those are outside the state.
+- **Hampta Pass has an article but gets no description,** because Wikidata and Wikipedia put it about
+  35 km from where it is.
+- **Sources can disagree.** OpenStreetMap gives Chansal peak a height of 4,020 m, and Wikipedia 4,520 m.
+
 ### Trails are poorly connected
 
 The trails form 4,002 separate networks, because many meet only by road. Including roads would leave
