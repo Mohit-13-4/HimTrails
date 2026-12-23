@@ -24,9 +24,10 @@ dev = ["pytest>=8", "ruff>=0.6"]
 [project.scripts]
 himtrails-pipeline = "himtrails_pipeline.cli:main"
 himtrails-basemap = "himtrails_pipeline.basemap:main"
+himtrails-descriptions = "himtrails_pipeline.descriptions:main"
 
 [tool.setuptools.package-data]
-himtrails_pipeline = ["schema.sql"]
+himtrails_pipeline = ["*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

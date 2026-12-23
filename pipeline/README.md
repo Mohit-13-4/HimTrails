@@ -60,6 +60,43 @@ The connection uses the same `POSTGRES_*` variables and defaults as `docker-comp
 | `route_ways` | Which ways each route follows; roads are left out, as they aren't in `ways` |
 | `pois` | Peaks, passes (`mountain_pass=yes` or `natural=saddle`), water sources, campsites and viewpoints |
 | `imports` | History of loads: area, OSM data time, segment count |
+| `place_descriptions` | Descriptions from Wikipedia (see below). Kept across loads, as another step fills it |
+
+## Place descriptions
+
+The web app shows a short description of a place, such as a peak or pass, when Wikipedia has an article
+about it. To fetch them, after loading the trails:
+
+```
+himtrails-descriptions
+```
+
+This takes about a minute. It asks [Wikidata](https://www.wikidata.org/) for everything in and around
+the state that has an English Wikipedia article, then decides which article, if any, describes each of
+our places:
+
+1. **OpenStreetMap's link,** if the place has a `wikipedia=en:...` or `wikidata=Q...` tag.
+2. **Otherwise, the same name nearby.** The article must be about the same kind of thing (a peak about a
+   mountain, a pass about a mountain pass), with the same name within 12 km or a similar spelling within
+   3 km. Spellings vary, so Chansal is Chanshal and Kunzum La is Kunzum Pass.
+3. **Or a related place with the same name,** within 3 km: a peak can take the article about the pass
+   named after it, as Chansal Peak takes Chanshal Pass, which "sits atop Chanshal Peak".
+
+Articles about towns, villages, temples or constituencies are never used, nor peaks with a different
+number (Chau Chau Kang Nilda II is not Chau Chau Kang Nilda). It then stores the first paragraph of each
+article, with its link, in `place_descriptions`. Wikipedia text is under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so the app shows where it came from.
+
+Downloads are kept in `data/raw/wikipedia/`, and runs after the first reuse them.
+
+| Option | Effect |
+| --- | --- |
+| `--list` | Also list each place and the article it got |
+| `--dry-run` | Print the summary without writing to the database |
+| `--refresh` | Download again, to pick up changes to Wikipedia or Wikidata |
+
+A place gets no description when its article has the wrong coordinates on Wikidata: correcting them
+there, or adding a `wikidata` tag to the place in OpenStreetMap, fixes it at the next run.
 
 ## Basemap
 

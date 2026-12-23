@@ -29,6 +29,11 @@ def connect(**options) -> psycopg.Connection:
     )
 
 
+def read_sql(name: str) -> str:
+    """A SQL file shipped with the package, such as schema.sql."""
+    return files("himtrails_pipeline").joinpath(name).read_text("utf-8")
+
+
 def _ewkb(geometry) -> str:
     return shapely.to_wkb(shapely.set_srid(geometry, 4326), hex=True, include_srid=True)
 
@@ -94,7 +99,8 @@ def load(
     used_ways = {s.way_id for s in segments}
 
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute(files("himtrails_pipeline").joinpath("schema.sql").read_text("utf-8"))
+        cur.execute(read_sql("schema.sql"))
+        cur.execute(read_sql("descriptions.sql"))  # kept from earlier loads, if there was one
         _copy(
             cur,
             "ways (id, highway, name, surface, sac_scale, access, tags, length_m, gain_m, loss_m,"
