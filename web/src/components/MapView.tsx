@@ -135,7 +135,9 @@ export function MapView({
     const trailAt = (point: Point) =>
       map.queryRenderedFeatures(point, { layers: ["ht-trails"] })[0]?.id;
 
-    map.on("load", () => {
+    // As soon as the layers exist. "load" would also wait for every tile in view, so on a slow
+    // connection or computer the map would ignore clicks and searches until they had all arrived.
+    map.once("style.load", () => {
       setReady(true);
       callbacks.current.onMove(viewBounds(map));
 
