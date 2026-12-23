@@ -1,4 +1,4 @@
-import type { Place, TrailDetail, TrailSummary } from "../types";
+import type { Place, PlaceDetail, TrailDetail, TrailSummary } from "../types";
 
 export const HAMTA: TrailSummary = {
   id: 63521811,
@@ -35,6 +35,36 @@ export const PIN_PARVATI: Place = {
   lon: 77.84442,
   lat: 31.83548,
   osm_url: "https://www.openstreetmap.org/node/5522512858",
+};
+
+export const CHANSHAL: PlaceDetail = {
+  osm_type: "node",
+  osm_id: 6532596618,
+  kind: "peak",
+  name: "Chansal peak",
+  ele_m: 4020,
+  lon: 77.9939,
+  lat: 31.2135,
+  osm_url: "https://www.openstreetmap.org/node/6532596618",
+  description: {
+    text: "The pass sits atop Chanshal Peak.",
+    title: "Chanshal Pass",
+    url: "https://en.wikipedia.org/wiki/Chanshal_Pass",
+    license: "CC BY-SA 4.0",
+    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
+  },
+};
+
+export const SPRING: PlaceDetail = {
+  osm_type: "node",
+  osm_id: 5,
+  kind: "water",
+  name: null,
+  ele_m: null,
+  lon: 77.2,
+  lat: 32.2,
+  osm_url: "https://www.openstreetmap.org/node/5",
+  description: null,
 };
 
 export function detail(summary: TrailSummary, changes: Partial<TrailDetail> = {}): TrailDetail {

@@ -1,4 +1,4 @@
-import type { Difficulty, TrailSummary } from "./types";
+import type { Difficulty, PlaceDetail, TrailSummary } from "./types";
 
 export const DIFFICULTIES: Difficulty[] = ["easy", "moderate", "hard", "very_hard"];
 
@@ -37,8 +37,12 @@ export const PLACE_KIND_LABELS: Record<string, string> = {
   peak: "Peak",
   camp_site: "Campsite",
   viewpoint: "Viewpoint",
-  water: "Water",
+  water: "Water source",
 };
+
+export function placeTitle(place: Pick<PlaceDetail, "name" | "kind">): string {
+  return place.name ?? `Unnamed ${(PLACE_KIND_LABELS[place.kind] ?? "place").toLowerCase()}`;
+}
 
 export function formatDistance(metres: number): string {
   if (metres < 1000) return `${number.format(metres)} m`;

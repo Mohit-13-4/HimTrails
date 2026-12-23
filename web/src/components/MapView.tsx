@@ -6,6 +6,7 @@ import {
   GeolocateControl,
   Map as MapLibreMap,
   NavigationControl,
+  type Point,
   ScaleControl,
   setWorkerUrl,
 } from "maplibre-gl";
@@ -14,12 +15,13 @@ import { Protocol } from "pmtiles";
 import { useEffect, useRef, useState } from "react";
 
 import { tilesUrl } from "../api";
-import { absoluteUrl, BASEMAP_URL, TRAILS_MIN_ZOOM } from "../config";
+import { absoluteUrl, BASEMAP_URL, PLACES_MIN_ZOOM, TRAILS_MIN_ZOOM } from "../config";
 import { type Filters, mapFilter } from "../filters";
 import { contains, inset } from "../geometry";
 import { HASH_NAME, initialView } from "../mapHash";
-import { buildStyle, TRAIL_LAYERS } from "../mapStyle";
-import type { Bbox, LngLat, Place, TrailDetail } from "../types";
+import { buildStyle, PLACE_LAYERS, TRAIL_LAYERS } from "../mapStyle";
+import { placeKey } from "../placeKey";
+import type { Bbox, LngLat, TrailDetail } from "../types";
 
 let setUp = false;
 function setUpMapLibre() {
@@ -31,6 +33,9 @@ function setUpMapLibre() {
   setUp = true;
 }
 
+/** Places are small dots, so a click this many pixels away still counts. */
+const PLACE_TOLERANCE = 6;
+
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 export interface MapViewProps {
@@ -40,15 +45,35 @@ export interface MapViewProps {
   highlightedId: number | null;
   /** Position to mark, e.g. while the pointer is over the elevation chart */
   hoverPoint: LngLat | null;
-  /** Place chosen from the search, to show and mark */
-  place: Place | null;
+  /** The open place, to mark. The map moves to it if it isn't showing it already. */
+  place: { lon: number; lat: number } | null;
+  /** Zoom in on the place even if it is already in view, as when it was picked from the search */
+  zoomToPlace: boolean;
   onMove: (bbox: Bbox) => void;
   onSelect: (id: number) => void;
+  /** A place was clicked; see placeKey.ts for its key */
+  onSelectPlace: (key: string) => void;
 }
 
 function viewBounds(map: MapLibreMap): Bbox {
   const b = map.getBounds();
   return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+}
+
+/** Key of the place at a point on the screen, or else of one just beside it */
+function placeAt(map: MapLibreMap, { x, y }: { x: number; y: number }): string | null {
+  const t = PLACE_TOLERANCE;
+  const around: [[number, number], [number, number]] = [
+    [x - t, y - t],
+    [x + t, y + t],
+  ];
+  for (const area of [[x, y] as [number, number], around]) {
+    for (const feature of map.queryRenderedFeatures(area, { layers: PLACE_LAYERS })) {
+      const key = placeKey(feature.properties);
+      if (key) return key;
+    }
+  }
+  return null;
 }
 
 export function MapView({
@@ -57,8 +82,10 @@ export function MapView({
   highlightedId,
   hoverPoint,
   place,
+  zoomToPlace,
   onMove,
   onSelect,
+  onSelectPlace,
 }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -67,8 +94,8 @@ export function MapView({
   const [zoom, setZoom] = useState(view.zoom);
 
   // Event handlers read the latest props through refs, so the map is created only once.
-  const callbacks = useRef({ onMove, onSelect });
-  callbacks.current = { onMove, onSelect };
+  const callbacks = useRef({ onMove, onSelect, onSelectPlace });
+  callbacks.current = { onMove, onSelect, onSelectPlace };
   const initialFilter = useRef(mapFilter(filters));
 
   useEffect(() => {
@@ -104,25 +131,34 @@ export function MapView({
       }
     };
 
+    // Places are drawn over trails, so they come first under the pointer too.
+    const trailAt = (point: Point) =>
+      map.queryRenderedFeatures(point, { layers: ["ht-trails"] })[0]?.id;
+
     map.on("load", () => {
       setReady(true);
       callbacks.current.onMove(viewBounds(map));
+
+      map.on("mousemove", ({ point }) => {
+        const overPlace = placeAt(map, point) !== null;
+        const trail = overPlace ? undefined : trailAt(point);
+        map.getCanvas().style.cursor = overPlace || trail !== undefined ? "pointer" : "";
+        setHover(trail);
+      });
+      map.on("mouseout", () => setHover(undefined));
+      map.on("click", ({ point }) => {
+        const key = placeAt(map, point);
+        if (key) {
+          callbacks.current.onSelectPlace(key);
+          return;
+        }
+        const trail = trailAt(point);
+        if (trail !== undefined) callbacks.current.onSelect(Number(trail));
+      });
     });
     map.on("moveend", () => {
       setZoom(map.getZoom());
       callbacks.current.onMove(viewBounds(map));
-    });
-    map.on("mousemove", "ht-trails", (event) => {
-      map.getCanvas().style.cursor = "pointer";
-      setHover(event.features?.[0]?.id);
-    });
-    map.on("mouseleave", "ht-trails", () => {
-      map.getCanvas().style.cursor = "";
-      setHover(undefined);
-    });
-    map.on("click", "ht-trails", (event) => {
-      const id = event.features?.[0]?.id;
-      if (id !== undefined) callbacks.current.onSelect(Number(id));
     });
 
     return () => {
@@ -166,16 +202,24 @@ export function MapView({
       ?.setData(hoverPoint ? { type: "Point", coordinates: hoverPoint } : EMPTY);
   }, [hoverPoint, ready]);
 
+  // By coordinates, as the same place arrives first from the search and then with its details
+  const { lon, lat } = place ?? {};
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const point: LngLat | null = place && [place.lon, place.lat];
+    const point: LngLat | null = lon === undefined || lat === undefined ? null : [lon, lat];
     map
       .getSource<GeoJSONSource>("place")
       ?.setData(point ? { type: "Point", coordinates: point } : EMPTY);
-    // Close enough to see the trails around it
-    if (point) map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13) });
-  }, [place, ready]);
+    if (!point) return;
+    // A place clicked on the map is already in view, but one from a shared link may not be.
+    const visible =
+      map.getZoom() >= PLACES_MIN_ZOOM && contains(viewBounds(map), [...point, ...point]);
+    if (zoomToPlace || !visible) {
+      // Close enough to see the trails around it
+      map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13) });
+    }
+  }, [lon, lat, zoomToPlace, ready]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import type { MapViewProps } from "./components/MapView";
-import { detail, fakeApi, HAMTA, PIN_PARVATI, UNNAMED } from "./test/fixtures";
+import { CHANSHAL, detail, fakeApi, HAMTA, PIN_PARVATI, SPRING, UNNAMED } from "./test/fixtures";
 
 // The real map needs WebGL. This stand-in reports the view once, and shows what it was given.
 vi.mock("./components/MapView", async () => {
@@ -17,7 +17,12 @@ vi.mock("./components/MapView", async () => {
           <span data-testid="map-selected">{props.selected?.id ?? "none"}</span>
           <span data-testid="map-hover">{props.hoverPoint?.join(",") ?? "none"}</span>
           <span data-testid="map-filter">{JSON.stringify(props.filters.difficulty)}</span>
-          <span data-testid="map-place">{props.place?.name ?? "none"}</span>
+          <span data-testid="map-place">
+            {props.place ? `${props.place.lon},${props.place.lat}` : "none"}
+          </span>
+          <span data-testid="map-zoom">{String(props.zoomToPlace)}</span>
+          <button onClick={() => props.onSelectPlace("node-6532596618")}>Click peak on map</button>
+          <button onClick={() => props.onSelectPlace("node-5")}>Click spring on map</button>
           <button onClick={() => props.onSelect(UNNAMED.id)}>Click trail on map</button>
         </div>
       );
@@ -34,6 +39,9 @@ function start(routes: Record<string, unknown> = {}) {
     "/api/places": [],
     [`/api/trails/${HAMTA.id}`]: detail(HAMTA),
     [`/api/trails/${UNNAMED.id}`]: detail(UNNAMED, { profile: null }),
+    "/api/places/node/6532596618": CHANSHAL,
+    "/api/places/node/5": SPRING,
+    "/api/places/node/5522512858": { ...PIN_PARVATI, description: null },
     ...routes,
   });
   vi.stubGlobal("fetch", vi.fn(api.fetch));
@@ -84,7 +92,9 @@ describe("App", () => {
     expect(screen.getByText(/No trails are named like this/)).toBeInTheDocument();
 
     await userEvent.click(within(places).getByText("Pin Parvati Pass"));
-    expect(screen.getByTestId("map-place")).toHaveTextContent("Pin Parvati Pass");
+    expect(screen.getByTestId("map-place")).toHaveTextContent("77.84442,31.83548");
+    expect(screen.getByTestId("map-zoom")).toHaveTextContent("true");
+    expect(await screen.findByRole("heading", { name: "Pin Parvati Pass" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toHaveValue("");
     expect(screen.queryByRole("region", { name: "Places" })).not.toBeInTheDocument();
     await waitFor(() => expect(api.calls.at(-1)).toMatch(/^\/api\/trails\?bbox=/));
@@ -92,6 +102,52 @@ describe("App", () => {
     // A new search forgets the place.
     await userEvent.type(screen.getByRole("searchbox"), "kunzum");
     expect(screen.getByTestId("map-place")).toHaveTextContent("none");
+    expect(screen.queryByRole("heading", { name: "Pin Parvati Pass" })).not.toBeInTheDocument();
+  });
+
+  it("describes a place clicked on the map, above the trails in view", async () => {
+    start();
+    await userEvent.click(screen.getByRole("button", { name: "Click peak on map" }));
+    expect(await screen.findByRole("heading", { name: "Chansal peak" })).toBeInTheDocument();
+    expect(screen.getByText("The pass sits atop Chanshal Peak.")).toBeInTheDocument();
+    expect(await screen.findByText("2 trails in this area")).toBeInTheDocument();
+    expect(window.location.search).toBe("?place=node-6532596618");
+    expect(screen.getByTestId("map-place")).toHaveTextContent("77.9939,31.2135");
+    expect(screen.getByTestId("map-zoom")).toHaveTextContent("false"); // the map stays put
+
+    await userEvent.click(screen.getByRole("button", { name: "Click spring on map" }));
+    const spring = await screen.findByRole("heading", { name: "Unnamed water source" });
+    expect(spring).toBeInTheDocument();
+    expect(screen.queryByText("The pass sits atop Chanshal Peak.")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(spring).not.toBeInTheDocument();
+    expect(window.location.search).toBe("");
+    expect(screen.getByTestId("map-place")).toHaveTextContent("none");
+  });
+
+  it("returns to the place after a trail opened from it", async () => {
+    start();
+    await userEvent.click(screen.getByRole("button", { name: "Click peak on map" }));
+    await screen.findByRole("heading", { name: "Chansal peak" });
+    await userEvent.click(await screen.findByText("Hamta Pass Trek"));
+    await screen.findByRole("heading", { name: "Hamta Pass Trek" });
+    expect(screen.queryByRole("heading", { name: "Chansal peak" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "← All trails" }));
+    expect(screen.getByRole("heading", { name: "Chansal peak" })).toBeInTheDocument();
+  });
+
+  it("opens the place named in a shared link", async () => {
+    window.history.replaceState(null, "", "/?place=node-6532596618");
+    start();
+    expect(await screen.findByRole("heading", { name: "Chansal peak" })).toBeInTheDocument();
+  });
+
+  it("explains when a shared place no longer exists", async () => {
+    window.history.replaceState(null, "", "/?place=node-999");
+    start();
+    expect(await screen.findByText("This place doesn't exist (any more).")).toBeInTheDocument();
+    expect(await screen.findByText("2 trails in this area")).toBeInTheDocument();
   });
 
   it("opens a trail from the list and goes back", async () => {

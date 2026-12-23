@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ApiError, fetchPlaces, fetchTrail, fetchTrails, isAbort } from "./api";
+import { ApiError, fetchPlace, fetchPlaces, fetchTrail, fetchTrails, isAbort } from "./api";
 import { Credits } from "./components/Credits";
 import { MapView } from "./components/MapView";
+import { PlaceDetails } from "./components/PlaceDetails";
 import { PlaceList } from "./components/PlaceList";
 import { SearchFilters } from "./components/SearchFilters";
 import { TrailDetails } from "./components/TrailDetails";
 import { TrailList } from "./components/TrailList";
 import { DEFAULT_FILTERS, type Filters, searchText } from "./filters";
 import { pointAtDistance } from "./geometry";
-import type { Bbox, Place, TrailDetail, TrailSummary } from "./types";
-import { useSelectedTrail } from "./useSelectedTrail";
+import { placeKey as keyOf } from "./placeKey";
+import type { Bbox, Place, PlaceDetail, TrailDetail, TrailSummary } from "./types";
+import { useSelection } from "./useSelection";
 
 /** Wait this long after the last change to the map or filters before asking the API. */
 const DEBOUNCE_MS = 250;
@@ -30,9 +32,13 @@ export function App() {
   const [listError, setListError] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const [places, setPlaces] = useState<Place[]>([]);
-  const [place, setPlace] = useState<Place | null>(null);
 
-  const [selectedId, select] = useSelectedTrail();
+  const { trailId: selectedId, placeKey, selectTrail: select, selectPlace } = useSelection();
+  const [place, setPlace] = useState<PlaceDetail | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  /** The place last picked from the search, which the map zooms to */
+  const [picked, setPicked] = useState<Place | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<TrailDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [hoverDistance, setHoverDistance] = useState<number | null>(null);
@@ -83,17 +89,46 @@ export function App() {
 
   const changeFilters = useCallback(
     (next: Filters) => {
-      if (next.q !== filters.q) setPlace(null);
+      if (next.q !== filters.q) selectPlace(null);
       setFilters(next);
     },
-    [filters.q],
+    [filters.q, selectPlace],
   );
 
   // Show the place on the map, and list the trails around it instead of the search results.
-  const choosePlace = useCallback((chosen: Place) => {
-    setPlace(chosen);
-    setFilters((current) => ({ ...current, q: "" }));
-  }, []);
+  const choosePlace = useCallback(
+    (chosen: Place) => {
+      setPicked(chosen);
+      selectPlace(keyOf(chosen));
+      setFilters((current) => ({ ...current, q: "" }));
+    },
+    [selectPlace],
+  );
+
+  // A click on the map: the place is already in view, so the map stays where it is.
+  const clickPlace = useCallback(
+    (key: string) => {
+      setPicked(null);
+      selectPlace(key);
+    },
+    [selectPlace],
+  );
+
+  // The open place's details
+  useEffect(() => {
+    setPlace(null);
+    setPlaceError(null);
+    if (placeKey === null) {
+      setPicked(null);
+      return;
+    }
+    if (panel.current) panel.current.scrollTop = 0; // they are shown at the top
+    const controller = new AbortController();
+    fetchPlace(placeKey, controller.signal)
+      .then(setPlace)
+      .catch((error) => isAbort(error) || setPlaceError(message(error)));
+    return () => controller.abort();
+  }, [placeKey]);
 
   const loadMore = useCallback(() => {
     setLoading(true);
@@ -133,6 +168,9 @@ export function App() {
   );
 
   const showDetails = selectedId !== null;
+  const wasPicked = picked !== null && keyOf(picked) === placeKey;
+  // Until the details of a newly opened place arrive, `place` may still be the one before it.
+  const openPlace = place && keyOf(place) === placeKey ? place : null;
   return (
     <div className="app">
       <aside className="sidebar">
@@ -140,7 +178,7 @@ export function App() {
           <h1>HimTrails</h1>
           <p>Free trail maps for Himachal Pradesh</p>
         </header>
-        <div className="panel">
+        <div className="panel" ref={panel}>
           {showDetails ? (
             selected?.id === selectedId ? (
               <TrailDetails
@@ -160,6 +198,13 @@ export function App() {
             )
           ) : (
             <>
+              {openPlace ? (
+                <PlaceDetails place={openPlace} onClose={() => selectPlace(null)} />
+              ) : placeError ? (
+                <p className="message error">{placeError}</p>
+              ) : (
+                placeKey && <p className="message">Loading place…</p>
+              )}
               <SearchFilters filters={filters} onChange={changeFilters} />
               {query && <PlaceList places={places} onChoose={choosePlace} />}
               <TrailList
@@ -183,9 +228,11 @@ export function App() {
         selected={showDetails ? selected : null}
         highlightedId={highlightedId}
         hoverPoint={hoverPoint}
-        place={place}
+        place={openPlace ?? (wasPicked ? picked : null)}
+        zoomToPlace={wasPicked}
         onMove={setBbox}
         onSelect={select}
+        onSelectPlace={clickPlace}
       />
     </div>
   );

@@ -24,6 +24,21 @@ export interface Place {
   osm_url: string;
 }
 
+/** The opening of a Wikipedia article about the place, or about a related one of the same name */
+export interface Description {
+  text: string;
+  title: string;
+  url: string;
+  license: string;
+  license_url: string;
+}
+
+/** From GET /places/{osm_type}/{osm_id} */
+export interface PlaceDetail extends Omit<Place, "name"> {
+  name: string | null;
+  description: Description | null;
+}
+
 export interface TrailSummary {
   id: number;
   name: string | null;

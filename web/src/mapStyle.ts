@@ -12,6 +12,8 @@ import { DIFFICULTY, UNRATED_COLOR } from "./format";
 /** Layers that draw trails from the tiles; the map's filters apply to all of them. */
 /** Our layer ids start with ht- so they can never clash with the basemap's. */
 export const TRAIL_LAYERS = ["ht-trails-casing", "ht-trails", "ht-trail-labels"];
+/** Layers that draw places, which can be clicked */
+export const PLACE_LAYERS = ["ht-pois", "ht-poi-labels"];
 
 const EMPTY = { type: "FeatureCollection" as const, features: [] };
 

@@ -1,10 +1,11 @@
 import { absoluteUrl, API_URL } from "./config";
 import { type Filters, trailsQuery } from "./filters";
-import type { Bbox, Place, TrailDetail, TrailPage } from "./types";
+import { placePath } from "./placeKey";
+import type { Bbox, Place, PlaceDetail, TrailDetail, TrailPage } from "./types";
 
 export class ApiError extends Error {}
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(path: string, signal?: AbortSignal, thing = "page"): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, { signal });
@@ -12,7 +13,7 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError("Can't reach the HimTrails API. Is it running?");
   }
-  if (response.status === 404) throw new ApiError("This trail doesn't exist (any more).");
+  if (response.status === 404) throw new ApiError(`This ${thing} doesn't exist (any more).`);
   if (!response.ok) throw new ApiError(`The API answered ${response.status}.`);
   return (await response.json()) as T;
 }
@@ -32,7 +33,12 @@ export function fetchPlaces(q: string, signal?: AbortSignal): Promise<Place[]> {
 }
 
 export function fetchTrail(id: number, signal?: AbortSignal): Promise<TrailDetail> {
-  return getJson<TrailDetail>(`/trails/${id}`, signal);
+  return getJson<TrailDetail>(`/trails/${id}`, signal, "trail");
+}
+
+/** One place, by its key; see placeKey.ts. */
+export function fetchPlace(key: string, signal?: AbortSignal): Promise<PlaceDetail> {
+  return getJson<PlaceDetail>(`/places/${placePath(key)}`, signal, "place");
 }
 
 export function gpxUrl(id: number): string {

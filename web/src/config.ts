@@ -11,6 +11,8 @@ export const INITIAL_VIEW = { center: [77.0, 32.05] as [number, number], zoom: 8
 
 /** The API sends trails in map tiles from this zoom level (see TRAILS_MIN_ZOOM in the API). */
 export const TRAILS_MIN_ZOOM = 8;
+/** Places such as peaks appear in the tiles from this zoom level (POIS_MIN_ZOOM in the API). */
+export const PLACES_MIN_ZOOM = 10;
 
 export const OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright";
 export const DEM_NOTICE =

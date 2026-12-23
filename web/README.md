@@ -67,19 +67,24 @@ The map has three kinds of data:
 | --- | --- | --- |
 | Basemap | `public/basemap/himachal.pmtiles`, read with the [pmtiles](https://github.com/protomaps/PMTiles) library | Styled with Protomaps' `light` theme; fonts and icons come from Protomaps' hosted copies for now |
 | Trails and points of interest | The API's vector tiles, `/tiles/{z}/{x}/{y}.mvt` | Trails from zoom 8, points of interest from zoom 10 |
-| The list, places and trail pages | `/trails`, `/places` and `/trails/{id}` | The list shows the trails in view, or with a search, matching trails anywhere; 20 at a time |
+| The list, places and trail pages | `/trails`, `/places`, `/places/{osm_type}/{osm_id}` and `/trails/{id}` | The list shows the trails in view, or with a search, matching trails anywhere; 20 at a time |
 
 The filters become both an API query for the list and a MapLibre filter on the trail tiles, so the
 map hides the same trails as the list without loading new tiles.
 
+Clicking a place on the map, or picking one from the search, opens it above the list. The open trail and
+place are in the URL (`?trail=123`, `?place=node-456`), so they can be shared and the back button works.
+
 | File | Contents |
 | --- | --- |
-| `src/App.tsx` | Page layout and state: filters, the list, the open trail |
+| `src/App.tsx` | Page layout and state: filters, the list, the open trail and place |
+| `src/useSelection.ts`, `src/placeKey.ts` | The open trail and place, kept in the URL |
 | `src/components/MapView.tsx` | The map: layers, hover and click, zooming to the open trail |
 | `src/mapStyle.ts` | Map style: basemap, trail colours by difficulty, highlights |
 | `src/filters.ts` | Filters, as an API query and as a map filter |
 | `src/components/ElevationChart.tsx` | Elevation chart, drawn as SVG |
 | `src/components/PlaceList.tsx` | Places matching the search |
+| `src/components/PlaceDetails.tsx` | The open place, with its description and credit |
 | `src/components/` | The other parts of the side panel |
 | `src/api.ts` | API calls and error messages |
 | `src/format.ts`, `src/geometry.ts` | Number formatting and distance along a trail |
@@ -98,5 +103,6 @@ software scans the test runner's files.
 ## Attribution
 
 The map always shows "© OpenStreetMap" and credits Protomaps and Copernicus elevation, and the side
-panel has the full notices. Keep them visible in any change; see
+panel has the full notices. A place's description is shown with the article's title and link and its
+license. Keep them visible in any change; see
 [docs/DATA_SOURCES.md](../docs/DATA_SOURCES.md).
