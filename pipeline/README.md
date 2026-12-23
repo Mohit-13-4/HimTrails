@@ -95,8 +95,8 @@ Downloads are kept in `data/raw/wikipedia/`, and runs after the first reuse them
 | `--dry-run` | Print the summary without writing to the database |
 | `--refresh` | Download again, to pick up changes to Wikipedia or Wikidata |
 
-A place gets no description when its article has the wrong coordinates on Wikidata: correcting them
-there, or adding a `wikidata` tag to the place in OpenStreetMap, fixes it at the next run.
+A place gets no description when its article has the wrong coordinates on Wikidata, as Hampta Pass does
+(about 35 km off). Correcting them there and running again with `--refresh` fixes it.
 
 ## Basemap
 

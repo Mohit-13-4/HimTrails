@@ -1,5 +1,6 @@
 """Shapes of API responses."""
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -32,6 +33,26 @@ class Place(BaseModel):
     lon: float
     lat: float
     osm_url: str
+
+
+class Description(BaseModel):
+    text: str = Field(description="The opening of an English Wikipedia article")
+    title: str = Field(
+        description="The article's title. It may be about a related place, such as the pass a"
+        " peak is named after"
+    )
+    url: str
+    license: str
+    license_url: str
+    retrieved_at: datetime = Field(description="When the text was copied from Wikipedia")
+
+
+class PlaceDetail(Place):
+    name: str | None = Field(description="Missing for many water sources and viewpoints")
+    description: Description | None = Field(
+        description="From Wikipedia; null if no article describes the place"
+    )
+    attribution: list[str]
 
 
 class TrailSummary(BaseModel):

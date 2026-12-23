@@ -7,7 +7,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from himtrails_pipeline import db as pipeline_db
-from himtrails_pipeline import osm
+from himtrails_pipeline import descriptions, osm
 from himtrails_pipeline.elevation import trail_profiles
 from himtrails_pipeline.graph import split_ways
 from himtrails_pipeline.osm import Route
@@ -35,7 +35,17 @@ PLACES = [
     osm.Poi(
         "node", 4, "camp_site", (77.4, 31.4), {"tourism": "camp_site", "name": "Shepherd Camp"}
     ),
+    osm.Poi("node", 5, "water", (77.185, 31.1), {"natural": "spring"}),  # without a name
 ]
+
+# A made-up description of the made-up pass
+JAKHU_JOT = descriptions.Summary(
+    title="Jakhu Jot",
+    url="https://en.wikipedia.org/wiki/Jakhu_Jot",
+    text="Jakhu Jot is a pass on Jakhu Hill.",
+    wikidata="Q1",
+    retrieved_at="2026-12-23T10:00:00+00:00",
+)
 
 
 class FakeDem:
@@ -69,6 +79,10 @@ def schema():
             pois = data.pois + PLACES
             data = osm.OsmData(data.timestamp, data.nodes, data.ways, pois, [route])
             pipeline_db.load(conn, "jakhu", data, split_ways(data.ways, data.nodes), profiles)
+            jakhu_jot = descriptions.Place("node", 1, "pass", ("Jakhu Jot",), (77.19, 31.105))
+            descriptions.save(
+                conn, [(descriptions.Match(jakhu_jot, "Jakhu Jot", "name"), JAKHU_JOT)]
+            )
             yield name
         finally:
             conn.execute(f"DROP SCHEMA {name} CASCADE")

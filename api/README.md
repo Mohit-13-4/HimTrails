@@ -31,6 +31,7 @@ The API connects with the same `POSTGRES_*` variables or `DATABASE_URL` as the p
 | `GET /trails/{id}/gpx` | The trail as a GPX track with elevations, for GPS devices and other apps |
 | `GET /health` | Whether the database is reachable, and the date of its OpenStreetMap data |
 | `GET /places` | Named passes, peaks, campsites, viewpoints and water sources matching a search |
+| `GET /places/{osm_type}/{osm_id}` | One place, with a short description from Wikipedia if there is one |
 | `GET /tiles/{z}/{x}/{y}.mvt` | Map tiles of trails and points of interest, for the web map |
 
 Filters for `GET /trails`, all optional:
@@ -68,6 +69,12 @@ first, then peaks, campsites, viewpoints and water sources; places with the same
 kilometre, such as a pass also mapped as a viewpoint, are listed once. `limit` is 5 by default, up
 to 20.
 
+`GET /places/node/6532596618` returns one place with a `description`: the opening of a Wikipedia article,
+its title and link, and its license, CC BY-SA 4.0. Show the link and license wherever you show the text.
+The article may be about a related place, such as the pass a peak is named after, so show its title too.
+`description` is null when no article was found, which is the case for most places. The
+[pipeline guide](../pipeline/README.md#place-descriptions) explains how articles are chosen.
+
 ## Elevation and difficulty
 
 Elevation comes from the Copernicus GLO-30 model, sampled about every 30 m. `gain_m` and `loss_m`
@@ -94,7 +101,7 @@ from the loaded data, so the map always matches the database. Browsers may cache
 | Layer | From zoom | Fields |
 | --- | --- | --- |
 | `trails` | 8 | Feature id = trail id; `name` (its own, or a route's), `highway`, `difficulty` (1 easy to 4 very hard), `length_m`, `gain_m` |
-| `pois` | 10 | `kind` (`pass`, `peak`, `water`, `camp_site` or `viewpoint`), `name`, `ele` |
+| `pois` | 10 | `osm_type` and `osm_id`, to look the place up; `kind` (`pass`, `peak`, `water`, `camp_site` or `viewpoint`), `name`, `ele` |
 
 The trail fields are the ones the list filters use, so the web app can hide the same trails on the map.
 

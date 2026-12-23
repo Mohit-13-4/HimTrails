@@ -30,6 +30,7 @@ def test_tile_with_trails_and_points_of_interest(client):
     assert b"Jakhu Temple Walk" in tile  # an unnamed trail takes its route's name
     assert b"highway" in tile and b"difficulty" in tile and b"gain_m" in tile
     assert b"peak" in tile
+    assert b"osm_type" in tile and b"osm_id" in tile  # to look a place up when it is clicked
 
 
 def test_points_of_interest_start_at_zoom_10(client):

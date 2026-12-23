@@ -1,4 +1,4 @@
-"""Database connection and the tables written by the pipeline (see pipeline/schema.sql)."""
+"""Database connection and the tables written by the pipeline (see its *.sql files)."""
 
 import os
 from collections.abc import Iterator
@@ -75,6 +75,18 @@ pois = Table(
     Column("name", Text),
     Column("tags", JSONB),
     Column("geom", Geometry("POINT", 4326)),
+)
+
+place_descriptions = Table(
+    "place_descriptions",
+    metadata,
+    Column("osm_type", Text, primary_key=True),
+    Column("osm_id", BigInteger, primary_key=True),
+    Column("wikidata", Text),
+    Column("title", Text),
+    Column("url", Text),
+    Column("text", Text),
+    Column("retrieved_at", DateTime(timezone=True)),
 )
 
 imports = Table(

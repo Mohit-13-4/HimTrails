@@ -2,7 +2,7 @@
 
 import json
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,11 +10,21 @@ from sqlalchemy import Connection, and_, case, false, func, literal_column, or_,
 from sqlalchemy.dialects.postgresql import distinct_on
 
 from himtrails_api import gpx, search
-from himtrails_api.db import get_connection, imports, pois, route_ways, routes, ways
+from himtrails_api.db import (
+    get_connection,
+    imports,
+    place_descriptions,
+    pois,
+    route_ways,
+    routes,
+    ways,
+)
 from himtrails_api.schemas import (
     DIFFICULTY_LEVELS,
+    Description,
     Difficulty,
     Place,
+    PlaceDetail,
     RouteRef,
     TrailDetail,
     TrailPage,
@@ -27,6 +37,8 @@ DEM_ATTRIBUTION = (
     " Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA;"
     " all rights reserved"
 )
+WIKIPEDIA_LICENSE = "CC BY-SA 4.0"
+WIKIPEDIA_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 
 app = FastAPI(
     title="HimTrails API",
@@ -226,6 +238,31 @@ def elevation(value: str | None) -> int | None:
     return round(float(match[1])) if match else None
 
 
+PLACE_COLUMNS = [
+    pois.c.osm_type,
+    pois.c.osm_id,
+    pois.c.kind,
+    pois.c.name,
+    pois.c.tags["ele"].astext.label("ele"),
+    func.ST_X(pois.c.geom).label("lon"),
+    func.ST_Y(pois.c.geom).label("lat"),
+]
+
+
+def place_fields(row) -> dict:
+    """Fields of a Place, from a row with the PLACE_COLUMNS."""
+    return {
+        "osm_type": row.osm_type,
+        "osm_id": row.osm_id,
+        "kind": row.kind,
+        "name": row.name,
+        "ele_m": elevation(row.ele),
+        "lon": round(row.lon, 5),
+        "lat": round(row.lat, 5),
+        "osm_url": f"https://www.openstreetmap.org/{row.osm_type}/{row.osm_id}",
+    }
+
+
 @app.get("/places", response_model=list[Place])
 def search_places(
     db: Db,
@@ -260,13 +297,7 @@ def search_places(
     )
     matches = (
         select(
-            pois.c.osm_type,
-            pois.c.osm_id,
-            pois.c.kind,
-            pois.c.name,
-            pois.c.tags["ele"].astext.label("ele"),
-            func.ST_X(pois.c.geom).label("lon"),
-            func.ST_Y(pois.c.geom).label("lat"),
+            *PLACE_COLUMNS,
             rank.label("rank"),
             # Groups places with the same name near each other, such as a pass also mapped as a
             # viewpoint, or a peak mapped twice.
@@ -293,19 +324,48 @@ def search_places(
         )
         .limit(limit)
     ).all()
-    return [
-        Place(
-            osm_type=row.osm_type,
-            osm_id=row.osm_id,
-            kind=row.kind,
-            name=row.name,
-            ele_m=elevation(row.ele),
-            lon=round(row.lon, 5),
-            lat=round(row.lat, 5),
-            osm_url=f"https://www.openstreetmap.org/{row.osm_type}/{row.osm_id}",
+    return [Place(**place_fields(row)) for row in rows]
+
+
+@app.get("/places/{osm_type}/{osm_id}", response_model=PlaceDetail)
+def get_place(osm_type: Literal["node", "way", "relation"], osm_id: int, db: Db):
+    """One place, with the opening of the Wikipedia article about it when there is one.
+
+    Each place on the map tiles has its osm_type and osm_id, to look it up here.
+    """
+    described = and_(
+        place_descriptions.c.osm_type == pois.c.osm_type,
+        place_descriptions.c.osm_id == pois.c.osm_id,
+    )
+    row = db.execute(
+        select(
+            *PLACE_COLUMNS,
+            place_descriptions.c.text,
+            place_descriptions.c.title,
+            place_descriptions.c.url,
+            place_descriptions.c.retrieved_at,
         )
-        for row in rows
-    ]
+        .select_from(pois.outerjoin(place_descriptions, described))
+        .where(pois.c.osm_type == osm_type, pois.c.osm_id == osm_id)
+    ).first()
+    if row is None:
+        raise HTTPException(404, f"No place {osm_type}/{osm_id}")
+    description = None
+    if row.text:
+        description = Description(
+            text=row.text,
+            title=row.title,
+            url=row.url,
+            license=WIKIPEDIA_LICENSE,
+            license_url=WIKIPEDIA_LICENSE_URL,
+            retrieved_at=row.retrieved_at,
+        )
+    attribution = [OSM_ATTRIBUTION]
+    if description:
+        attribution.append(
+            f"Description from Wikipedia, {WIKIPEDIA_LICENSE} ({WIKIPEDIA_LICENSE_URL})"
+        )
+    return PlaceDetail(**place_fields(row), description=description, attribution=attribution)
 
 
 def find_trail(db: Connection, trail_id: int, *columns):
@@ -404,7 +464,7 @@ TILE = text("""
         WHERE :z >= :trails_min_zoom AND w.geom && bounds.box
     ),
     pois AS (
-        SELECT p.kind, p.name, p.tags->>'ele' AS ele,
+        SELECT p.osm_type, p.osm_id, p.kind, p.name, p.tags->>'ele' AS ele,
                ST_AsMVTGeom(ST_Transform(p.geom, 3857), bounds.tile, 4096, 64, true) AS geom
         FROM pois p, bounds
         WHERE :z >= :pois_min_zoom AND p.geom && bounds.box
